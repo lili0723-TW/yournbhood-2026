@@ -220,8 +220,8 @@
   .nameBtn:active { transform: scale(.96); }
   #nameBoard.show .nameBtn.clicked { opacity: .62; }
   .nameBtn.active { background: #c1272d; border-color: #ffd166; opacity: 1 !important; }
-  /* 17 人：第 17 顆（小7）獨佔最後一排，置中兩欄寬 */
-  #nameGrid .nameBtn:last-child { grid-column: 2 / 4; }
+  /* 18 人：最後一排兩顆（Zi-Xuan、小7）置中兩欄 */
+  #nameGrid .nameBtn:nth-last-child(2) { grid-column: 2 / 3; }
   @media (max-width: 560px) {
     /* 手機名字泡泡改兩行排：英文名一行、稱呼一行，
        四欄等寬縮放，整顆泡泡留在畫面內不被切掉；
@@ -5263,7 +5263,8 @@ three/build/three.module.js:
   ];
   var CREDITS = [
     'Ace 蕭先生', 'Allen 周先生', 'Alvin 洪先生', 'Andrew 陳先生',
-    'Barry 周先生', 'Eric 方先生', 'Kai 施先生', 'Kevin 方先生',
+    'Barry 周先生', 'Eric 方先生', 'Hunter 豐哥', 'Kai 施先生',
+    'Kevin 方先生',
     'LiLi 黃小姐', 'Queenie 郭小姐', 'Richard 張先生', 'Ryan 林小姐',
     'Seal 林先生', 'Xin-Yi 林小姐', 'Xuan 陶小姐', 'Zi-Xuan 黃小姐',
     '小7 行政妹妹'
@@ -5821,10 +5822,10 @@ three/build/three.module.js:
   // 再漸漸亮回來，人物與名片到感謝時才跳出來（見 frame）。
   var endDimT = 0, endDimArmed = false, endDimShown = -1;
   var endDimEl = document.getElementById('endDim');
-  // 謝幕鏡頭：全員一排上台後拉遠放寬，讓整排 17 人都入鏡露臉
+  // 謝幕鏡頭：全員一排上台後拉遠放寬，讓整排 18 人都入鏡露臉
   // （實際數值依畫面比例在 resize 設定）。
   var finaleCamT = 0;
-  var FINALE_CAM = { y: 6.4, z: 7.8, ly: 3.1, fovAdd: 16 };
+  var FINALE_CAM = { y: 6.4, z: 8.2, ly: 3.1, fovAdd: 17 };
   var camCur = null; // 目前實際鏡頭，平滑趨近目標，播放圖卡時不跳動
   var camDirty = true; // resize 後強制重算投影，其餘時間鏡頭沒變就跳過
   function applyCamera() {
@@ -5924,7 +5925,7 @@ three/build/three.module.js:
   var floor = new THREE.Mesh(new THREE.PlaneGeometry(46, 34), mat(0x0d1a14, 0.95));
   floor.rotation.x = -Math.PI / 2; floor.position.set(0, -0.02, 2);
   floor.receiveShadow = true; scene.add(floor);
-  // 五排座位（3/3/3/4/4）壓進原本四排的深度，最後一排位置不變，
+  // 五排座位（4/3/3/4/4）壓進原本四排的深度，最後一排位置不變，
   // 不往鏡頭推、不擋大螢幕；排距略縮、階高均分。
   var ROWS = [
     { z: -2.0, y: 0 }, { z: 0.35, y: 0.46 }, { z: 2.7, y: 0.92 },
@@ -5943,7 +5944,7 @@ three/build/three.module.js:
       strip.position.set(x, r.y + 0.05, r.z + 0.4); scene.add(strip);
     });
   });
-  // stage apron under screen（寬到容得下謝幕一整排 17 人）
+  // stage apron under screen（寬到容得下謝幕一整排 18 人）
   box(20.8, 0.5, 5.2, 0x2a1a3e, 0, 0.25, -6.9, scene, 0.9);
 
   /* screen + frame + curtains + marquee */
@@ -6232,7 +6233,7 @@ three/build/three.module.js:
     snowGeo.attributes.position.needsUpdate = true;
   }
 
-  /* people: 只留可以按的小人——17 位有名片的同仁（NAMED_LOOKS），其他人物全刪 */
+  /* people: 只留可以按的小人——18 位有名片的同仁（NAMED_LOOKS），其他人物全刪 */
   var CHAIR = [0x8e2f3c, 0x7d2436, 0x9c3542];
   function pick(a) { return a[Math.floor(Math.random() * a.length)]; }
 
@@ -6252,6 +6253,10 @@ three/build/three.module.js:
     { g:'m', skin:0xf2c49b, hair:0x17130f, style:'spiky', top:0x1f7a72, accent:0xf2b04a,
       bottom:0xc9b083, shoes:0xf7f3e8, shoe:'sneaker', outfit:'pants', pattern:'polo',
       sleeve:'short', acc:['crossbody'], h:1.00, w:0.98 },
+    // Hunter: burly build, thick black glasses, black polo, dark jeans
+    { g:'m', skin:0xe0a878, hair:0x1a140f, style:'buzz', top:0x23262e, accent:0xffd166,
+      bottom:0x2c3444, shoes:0xf0ead8, shoe:'sneaker', outfit:'jeans', pattern:'polo',
+      sleeve:'short', acc:['glasses','watch','lanyard'], glass:0x14161c, h:1.05, w:1.28 },
     // Ace: curly brown hair, mustard striped sweater, tortoiseshell glasses
     { g:'m', skin:0xf6d3ae, hair:0x5a3a22, style:'curly', top:0xe0a83c, accent:0x7a4a1d,
       bottom:0x2c3a5e, shoes:0x8a5a33, shoe:'dress', outfit:'pants', pattern:'stripe',
@@ -6994,14 +6999,15 @@ three/build/three.module.js:
     return person;
   }
 
-  // 17 位同仁分五排坐（3/3/3/4/4，由大螢幕往鏡頭數），順序同 PEOPLE_INFO。
+  // 18 位同仁分五排坐（4/3/3/4/4，由大螢幕往鏡頭數），
+  // 座位順序同 NAMED_LOOKS／LOOK_WHO（Hunter 坐第一排右端）。
   // 左右兩側坐、中間留一條窄走道不擋大螢幕，正中間不坐單人：
   // 內側座位收到 ±1.85～1.95（椅緣間走道約 2.6，比原本約 4.4 窄四成），
   // 同側間距 2.75～2.8，椅寬 1.15 不會互相重疊；
-  // 四人排左右各兩位；三人排左右交錯（左二右一、左一右二、左二右一），
-  // 全場左九右八，前後排也不正對著擋頭。
+  // 四人排左右各兩位；三人排左右交錯（左一右二、左二右一），
+  // 全場左九右九，前後排也不正對著擋頭。
   var SEAT_ROWS = [
-    [-4.6, -1.85, 3.25],
+    [-4.75, -1.95, 1.95, 4.75],
     [-3.25, 1.85, 4.6],
     [-4.6, -1.85, 3.25],
     [-4.75, -1.95, 1.95, 4.75],
@@ -7020,45 +7026,59 @@ three/build/three.module.js:
   /* ---- identities: click a little person for their e-card ---- */
   // e-cards reveal only the English name + form of address
   var PEOPLE_INFO = [
-    { name: 'Ace 蕭先生', phone: '0918-718-221', line: '@009plcja',
+    { name: 'Ace 蕭先生', role: '新邦城物業 · 業務', phone: '0918-718-221', line: '@009plcja',
       intro: '開發穩定輸出，適合想快速找到合適房子的你。' },
-    { name: 'Allen 周先生', phone: '0983-776-925', line: '@754xvcme', ig: '@house_piestar',
+    { name: 'Allen 周先生', role: '新邦城物業 · 業務經理', phone: '0983-776-925', line: '@754xvcme', ig: '@house_piestar',
       intro: '開發量全隊第一，物件交給他，跑得快也談得穩。' },
-    { name: 'Alvin 洪先生', phone: '0903-318-821', line: '@308qzfyg',
+    { name: 'Alvin 洪先生', role: '新邦城物業 · 業務', phone: '0903-318-821', line: '@308qzfyg',
       intro: '發文與開發雙棲，想看的物件他幫你排進行程。' },
-    { name: 'Andrew 陳先生', phone: '0976-222-693', line: '@731fsrjt',
+    { name: 'Andrew 陳先生', role: '新邦城物業 · 業務', phone: '0976-222-693', line: '@731fsrjt',
       intro: '臉書發文前三名，物件更新快、選擇多。' },
-    { name: 'Barry 周先生', phone: '0916-558-171', line: '@703pupxd',
+    { name: 'Barry 周先生', role: '新邦城物業 · 業務', phone: '0916-558-171', line: '@703pupxd',
       intro: '看房聯繫找 Barry 周先生，帶看安排直接聯絡他。' },
-    { name: 'Eric 方先生', phone: '0979104001', line: '@603zrcuy', ig: '@eric_850816',
+    { name: 'Eric 方先生', role: '新邦城物業 · 裝修部經理', phone: '0979104001', line: '@603zrcuy', ig: '@eric_850816',
       intro: '開發量穩定成長，找房需求跟他說，他幫你留意。' },
-    { name: 'Kai 施先生', phone: '0983-170-018', line: '@616tmxae',
+    { name: 'Hunter 豐哥', role: '新邦城物業 · 屏東區高雄區業務經理',
+      phone: '0989955209', line: '@617vvwea',
+      intro: '屏東區、高雄區業務經理，帶領團隊把代管規模推突破 400 間。房東把房子交給豐哥，就是交給一個會把事情扛到底的人。' },
+    { name: 'Kai 施先生', role: '新邦城物業 · 業務', phone: '0983-170-018', line: '@616tmxae',
       intro: '開發前段班，帶看節奏俐落，問題直接幫你問清楚。' },
-    { name: 'Kevin 方先生', phone: '0929-113-970', line: '',
+    { name: 'Kevin 方先生', role: '新邦城物業 · 總經理', phone: '0929-113-970', line: '',
       intro: '開發排行前三名，物件交給他開發，進度讓你放心。' },
-    { name: 'LiLi 黃小姐', phone: '0908-803-769', line: '@kaohsiung_housee',
+    { name: 'LiLi 黃小姐', role: '新邦城物業 · 業務', phone: '0908-803-769', line: '@kaohsiung_housee',
       intro: '陪你從看房、簽約到入住，租屋大小事都幫你處理好。' },
-    { name: 'Queenie 郭小姐', phone: '07-9710599', line: '@528umxks', note: '市話找郭小姐看房',
+    { name: 'Queenie 郭小姐', role: '新邦城物業 · 業務', phone: '07-9710599', line: '@528umxks', note: '市話找郭小姐看房',
       intro: '親切好商量，帶看安排找她最穩。' },
-    { name: 'Richard 張先生', phone: '0984-029-501', line: '@526xxayz',
+    { name: 'Richard 張先生', role: '新邦城物業 · 業務經理', phone: '0984-029-501', line: '@526xxayz',
       intro: '開發排行第二名，找物件的眼光快狠準。' },
-    { name: 'Ryan 林小姐', phone: '0978-719-215', line: '@909crjzx',
+    { name: 'Ryan 林小姐', role: '新邦城物業 · 業務', phone: '0978-719-215', line: '@909crjzx',
       intro: '細心好溝通，第一次租屋也能安心交給她帶看。' },
-    { name: 'Seal 林先生', phone: '0980-108-070', line: '',
+    { name: 'Seal 林先生', role: '新邦城物業 · 業務', phone: '0980-108-070', line: '',
       intro: '默默耕耘型，交代的事情一件一件幫你確認好。' },
-    { name: 'Xin-Yi 林小姐', phone: '0975-801-161', line: '@640ypaqp',
+    { name: 'Xin-Yi 林小姐', role: '新邦城物業 · 業務', phone: '0975-801-161', line: '@640ypaqp',
       intro: '臉書發文全隊第一，好物件一上架就被她推到你面前。' },
-    { name: 'Xuan 陶小姐', phone: '0983-124-988', line: '@517fjqpz', ig: '@j_living.daily',
+    { name: 'Xuan 陶小姐', role: '新邦城物業 · 業務', phone: '0983-124-988', line: '@517fjqpz', ig: '@j_living.daily',
       intro: '臉書發文破千篇，最新物件消息她最先知道。' },
-    { name: 'Zi-Xuan 黃小姐', phone: '0906-527-182', line: '@204dffea', ig: '@fku6688',
+    { name: 'Zi-Xuan 黃小姐', role: '新邦城物業 · 業務', phone: '0906-527-182', line: '@204dffea', ig: '@fku6688',
       intro: '發文與帶看雙線進行，熱門物件搶先看找她。' },
     { name: '小7', title: '行政妹妹', role: '新邦城物業 · 行政妹妹',
       intro: '行政妹妹，辦公室的萬能小幫手：文件、合約、大小事交給她，通通幫你整理得妥妥的，大家就能安心往前衝。' }
   ];
-  var namedOrder = people.slice(); // 全部 17 位都是有名片的同仁
+  var namedOrder = people.slice(); // 全部 18 位都是有名片的同仁
+  // 座位順序（同 NAMED_LOOKS）對應的人名：外觀跟名片照名字配對，
+  // PEOPLE_INFO 本身維持字母順序給名字板／感謝名單用。
+  var LOOK_WHO = [
+    'Allen 周先生', 'Richard 張先生', 'Kai 施先生', 'Hunter 豐哥',
+    'Ace 蕭先生', 'Xuan 陶小姐', 'Xin-Yi 林小姐',
+    'LiLi 黃小姐', 'Zi-Xuan 黃小姐', 'Ryan 林小姐',
+    'Andrew 陳先生', 'Alvin 洪先生', 'Seal 林先生', 'Queenie 郭小姐',
+    'Eric 方先生', 'Kevin 方先生', 'Barry 周先生', '小7'
+  ];
   var hitProxies = [];
   namedOrder.forEach(function (p, i) {
-    p.info = PEOPLE_INFO[i];
+    p.info = PEOPLE_INFO.filter(function (info) {
+      return info.name === LOOK_WHO[i];
+    })[0];
     var hit = new THREE.Mesh(new THREE.BoxGeometry(0.78, 0.95, 0.95),
       new THREE.MeshBasicMaterial({ visible: false })); // 偵測只要頭，寬度配合謝幕一排間距不重疊
     hit.position.set(0, 0.3, 0);
@@ -7420,13 +7440,13 @@ three/build/three.module.js:
   }
 
   /* ---- finale: everyone walks on stage for the curtain call ----
-     17 位同仁排成一整排微弧形（兩端微微向前、各自轉向鏡頭），
+     18 位同仁排成一整排微弧形（兩端微微向前、各自轉向鏡頭），
      間距拉寬、沒有前後排互相遮擋，每張臉都看得到、也好點。
      謝幕鏡頭同步拉遠（見 resize 的 FINALE_CAM）全員入鏡。 */
   var stageSpots = [];
   for (var si = 0; si < people.length; si++) {
     var fx = (si - (people.length - 1) / 2) / ((people.length - 1) / 2);
-    stageSpots.push({ x: (si - (people.length - 1) / 2) * 0.96,
+    stageSpots.push({ x: (si - (people.length - 1) / 2) * 0.92,
                       y: 0.5, z: -6.1 + fx * fx * 1.4 });
   }
   // 依座位左右排序分配站位，走到台上時比較不交叉
@@ -7499,7 +7519,7 @@ three/build/three.module.js:
     var prog = clamp01((now - finaleStart) / dur);
     finaleT = finaleFrom + (target - finaleFrom) * prog;
     people.forEach(function (p) {
-      // 最後一排內側（Xuan 陶小姐、Zi-Xuan 黃小姐）的 finaleDelay
+      // 最後一排內側（Kevin 方先生、Barry 周先生）的 finaleDelay
       // 最高可達約 0.32，若固定除以 0.7，finaleT 到 1 時 local 只到
       // 約 0.97，永遠達不到 0.995 的站定位門檻，會卡在台前原地踏步、
       // 不拍手也不鞠躬。延遲超過 0.28 的人改用剩餘時間當分母，
@@ -7521,7 +7541,7 @@ three/build/three.module.js:
       var standOff = -0.68 * p.stand * Math.max(0, 1 - local * 5);
       p.g.position.set(pt.x, pt.y + bobY, pt.z + standOff);
       p.baseY = pt.y + bobY;
-      // 一排站 17 人間距夠寬：上台只微縮一點，臉都露得出來；
+      // 一排站 18 人間距夠寬：上台只微縮一點，臉都露得出來；
       // 回座位時恢復原大小
       p.g.scale.setScalar(p.look.h * (1 - 0.05 * local));
       // 謝幕時椅子自己撤掉：人一離座，椅子就往外側滑開、沉下去消失，
@@ -7566,7 +7586,7 @@ three/build/three.module.js:
   function cheer(now) {
     if (reduced) return;
     people.forEach(function (p) {
-      if (Math.random() < 0.1) { // 每張字卡只約一兩人動（共 17 人）
+      if (Math.random() < 0.1) { // 每張字卡只約一兩人動（共 18 人）
         p.pendingAt = now + Math.random() * 0.45;
         p.pendingMode = Math.random() < 0.6 ? 'clap' : 'bounce';
       }
@@ -7971,12 +7991,17 @@ three/build/three.module.js:
   }
   document.getElementById('cardClose').addEventListener('click', hideCard);
 
-  /* 感謝時台下名字板：17 位同仁名字逐顆跳出，點名字開同一張名片；
+  /* 感謝時台下名字板：18 位同仁名字逐顆跳出，點名字開同一張名片；
      顯示時機跟頭上驚嘆號一致（感謝時全員站上台後，見 frame 的 showHints）。 */
   var nameBoard = document.getElementById('nameBoard');
   var nameGrid = document.getElementById('nameGrid');
   var nameBoardShown = false;
-  namedOrder.forEach(function (p, i) {
+  var nameOrder = namedOrder.slice().sort(function (a, b) {
+    if (a.info.name === '小7') return 1;
+    if (b.info.name === '小7') return -1;
+    return a.info.name < b.info.name ? -1 : (a.info.name > b.info.name ? 1 : 0);
+  });
+  nameOrder.forEach(function (p, i) {
     var b = document.createElement('button');
     b.type = 'button'; b.className = 'nameBtn';
     // 英文名與稱呼拆兩段：桌機同一行，手機上下兩行不被切掉
@@ -8413,20 +8438,20 @@ three/build/three.module.js:
     }
     var aspect = w / h;
     camera.aspect = aspect;
-    // 謝幕 17 人排成一排（x 約 ±7.7）：鏡頭拉遠、視角放寬一點，
+    // 謝幕 18 人排成一排（x 約 ±7.8）：鏡頭拉遠、視角放寬一點，
     // 手機與桌機都讓整排人連同前方寵物一起入鏡、每張臉都露出來
     if (aspect < 0.72) {          // tall phone
       baseFov = 62; CAM.y = 5.6; CAM.z = 15.4; CAM.ly = 5.4;
-      FINALE_CAM = { y: 7.4, z: 11.4, ly: 4.0, fovAdd: 24 };
+      FINALE_CAM = { y: 7.4, z: 11.8, ly: 4.0, fovAdd: 25 };
     } else if (aspect < 1.05) {   // portrait / square-ish
       baseFov = 54; CAM.y = 6.2; CAM.z = 16.2; CAM.ly = 5.3;
-      FINALE_CAM = { y: 7.2, z: 11.0, ly: 3.7, fovAdd: 22 };
+      FINALE_CAM = { y: 7.2, z: 11.4, ly: 3.7, fovAdd: 23 };
     } else if (aspect < 1.5) {
       baseFov = 45; CAM.y = 7.2; CAM.z = 15.2; CAM.ly = 4.5;
-      FINALE_CAM = { y: 6.8, z: 9.4, ly: 3.2, fovAdd: 18 };
+      FINALE_CAM = { y: 6.8, z: 9.8, ly: 3.2, fovAdd: 19 };
     } else {                      // desktop wide
       baseFov = 40; CAM.y = 6.9; CAM.z = 14.0; CAM.ly = 4.4;
-      FINALE_CAM = { y: 6.4, z: 7.8, ly: 3.1, fovAdd: 16 };
+      FINALE_CAM = { y: 6.4, z: 8.2, ly: 3.1, fovAdd: 17 };
     }
     // 手機霓虹縮小置中、稍微下移，整行字落在時鐘與名片按鈕
     // 之間不被擋住；桌機維持原尺寸
@@ -8741,7 +8766,7 @@ three/build/three.module.js:
         });
       // 小人每幀都更新：姿勢是 now 的 sin 函數，隔幀更新會一次跳三幀
       // 的幅度，看起來就是跳格不流暢。updatePerson 只是三角函數，
-      // 17 人全更新也遠比一次 render 便宜，流暢優先。
+      // 18 人全更新也遠比一次 render 便宜，流暢優先。
       people.forEach(function (person) { updatePerson(person, now, dt); });
       updateConfetti(dt);
       updateXmas(now);
