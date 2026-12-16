@@ -320,19 +320,6 @@
   .coverTree.left { left: clamp(2px, 2vw, 28px); }
   .coverTree.right { right: clamp(2px, 2vw, 28px); }
   #loaderText, #loaderBar, #enterBtn { position: relative; z-index: 1; flex: 0 0 auto; }
-  /* 封面本身就是畫面，載入圓球收起來不遮封面文字 */
-  #loader .balls { display: none; }
-  #loader .balls i { display: block; border-radius: 50%;
-    box-shadow: inset -6px -8px 0 rgba(0,0,0,.18), 0 10px 18px rgba(0,0,0,.4);
-    animation: loaderBounce .72s cubic-bezier(.36,.05,.55,1) infinite alternate; }
-  #loader .balls i:nth-child(1) { width: 44px; height: 44px; background: #c1272d; }
-  #loader .balls i:nth-child(2) { width: 30px; height: 30px; background: #ffd166; animation-delay: .16s; }
-  #loader .balls i:nth-child(3) { width: 22px; height: 22px; background: #2e7d4f; animation-delay: .32s; }
-  #loader .balls i:nth-child(4) { width: 30px; height: 30px; background: #ffd166; animation-delay: .48s; }
-  #loader .balls i:nth-child(5) { width: 44px; height: 44px; background: #c1272d; animation-delay: .64s; }
-  @keyframes loaderBounce {
-    from { transform: translateY(0) scale(1.06,.9); }
-    to { transform: translateY(-34px) scale(.96,1.04); } }
   #loaderText { font-size: 17px; font-weight: 900; letter-spacing: .18em; color: #fff6ea;
     background: rgba(90,40,18,.55); padding: 6px 18px; border-radius: 99px; }
   #loaderText .dots::after { content: ""; animation: loaderDots 1.2s steps(4) infinite; }
@@ -356,7 +343,7 @@
   #enterBtn:disabled { opacity: .45; cursor: wait; animation: none; }
   @media (prefers-reduced-motion: reduce) { #enterBtn { animation: none; } }
   @media (prefers-reduced-motion: reduce) {
-    #loader .balls i, #loaderBar i, #loaderText .dots::after { animation: none; }
+    #loaderBar i, #loaderText .dots::after { animation: none; }
   }
   /* 手機上方不要擠：提示與留言按鈕各佔一邊縮小，時鐘只留時間 */
   @media (max-width: 560px) {
@@ -407,7 +394,6 @@
     </div>
     <svg class="coverTree left" viewBox="0 0 120 170" aria-hidden="true"><rect x="54" y="152" width="12" height="16" fill="#6b4226"/><polygon points="60,70 4,156 116,156" fill="#14532d"/><polygon points="60,44 14,122 106,122" fill="#1b6b3a"/><polygon points="60,16 26,86 94,86" fill="#22854a"/><circle cx="44" cy="52" r="4.5" fill="#e63946"/><circle cx="72" cy="64" r="4.5" fill="#ffd166"/><circle cx="36" cy="82" r="4.5" fill="#2ec4b6"/><circle cx="62" cy="92" r="4.5" fill="#ff8fab"/><circle cx="84" cy="84" r="4.5" fill="#7fb3ff"/><circle cx="48" cy="104" r="4.5" fill="#fff3d6"/><rect x="53" y="-2" width="14" height="14" transform="rotate(45 60 5)" fill="#ffd166"/></svg>
     <svg class="coverTree right" viewBox="0 0 120 170" aria-hidden="true"><rect x="54" y="152" width="12" height="16" fill="#6b4226"/><polygon points="60,70 4,156 116,156" fill="#14532d"/><polygon points="60,44 14,122 106,122" fill="#1b6b3a"/><polygon points="60,16 26,86 94,86" fill="#22854a"/><circle cx="44" cy="52" r="4.5" fill="#ffd166"/><circle cx="72" cy="64" r="4.5" fill="#2ec4b6"/><circle cx="36" cy="82" r="4.5" fill="#ff8fab"/><circle cx="62" cy="92" r="4.5" fill="#7fb3ff"/><circle cx="84" cy="84" r="4.5" fill="#fff3d6"/><circle cx="48" cy="104" r="4.5" fill="#e63946"/><rect x="53" y="-2" width="14" height="14" transform="rotate(45 60 5)" fill="#ffd166"/></svg>
-    <div class="balls" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
     <div id="loaderText">正在準備放映廳<span class="dots"></span></div>
     <div id="loaderBar" aria-hidden="true"><i></i></div>
     <button id="enterBtn" type="button" disabled>點我進入</button>
@@ -5269,9 +5255,17 @@ three/build/three.module.js:
   // 清晰度優先：邏輯座標維持 1280x720，但實際畫布放大 1.5 倍
   // （1920x1080）再縮小貼上大螢幕，文字邊緣才不會糊成一格一格。
   // 重繪本來就限速 20–30fps 且靜止字卡不重繪，上傳成本可控。
-  // 手機（粗指標）字卡貼圖用 1.25 倍就夠清楚，重繪與上傳都省一截
+  // 手機（粗指標）字卡貼圖維持 1.25 倍保清晰；卡頓與糊字主要來自
+  // 每次重繪都重畫裝飾、每次上傳都重建 mipmap、掉幀後解析度被降到
+  // 1.0，手機版針對這三處優化（見 decoCache、screenTex、adaptive PR）。
   var coarsePointer = !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
   var TEX_SCALE = coarsePointer ? 1.25 : 1.5;
+  var decoCache = {}; // 手機：每張字卡的底色+裝飾只畫一次，之後貼圖重用
+  var decoCacheOrder = []; // 快取上限 3 張，避免 18 張全留吃掉手機記憶體
+  // 手機字放大：字卡內容整體放大 12%、裁掉四周留白（版面比例不變、
+  // 文字不重疊，左側文字與右下頁碼都還在畫面內）；配合手機不建
+  // mipmap、解析度下限 1.25，放大後字依然銳利不糊。桌機不放大。
+  var SLIDE_ZOOM = coarsePointer ? 1.12 : 1;
   var SC = document.createElement('canvas');
   SC.width = 1280 * TEX_SCALE; SC.height = 720 * TEX_SCALE;
   var sx = SC.getContext('2d');
@@ -5382,14 +5376,58 @@ three/build/three.module.js:
   // 新邦城 logo（白字透明底）：名片對話框與謝幕結尾共用同一張
   var logoImg = new Image();
   logoImg.src = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAlcAAACGCAYAAADwxq8nAAAkJElEQVR4nO2dva/rSJbYf70YB44uJ7Ojy8Zs/riAAwdtP/Zf0JrI4eNgJ3BgYNTBAnbUevBHZKDV+XhbN9vFBqMHx8bwtgdw2Ly5B8MbGQ6M5k2ceAE5KHJZoqqKRan4Ien8AEGl+jykqoqnqk4VPzscDgiCIAiCIAhh+LO5BRAEQRAEQbglRLkSBEEQBEEIiChXgiAIgiAIARHlShAEQRAEISCiXAmCIAiCIARElCtBEARBEISAiHIlCIIgCIIQEFGuBEEQBEEQAiLKlSAIgiAIQkBuXbn6CVjPLYQgCIIgCPfDZzf++pvm4v4IZMAf5hNFEARBEIR74NZnrhp+AfwA5MDjvKIIgiAIgnDL3ItyBfAZ8B74n8BvZ5ZFEARBEIQb5Z6Uq4afAX+J2GMJgiAIgjAC92Jz5ULssQRBEARBCIYoV228H4B0PFEEQRAEQbgHRLk65rNRpBAEQRAE4W64R5srQRAEQRCE0RDlShAEQRAEISCiXAmCIAiCIARElCtBEARBEISAiHIlCIIgCIIQEFGuBEEQBEEQAiLKlSAIgiAIQkBEuRIEQRAEQQjIz+YWQLh7ctQLtU0s+VDXCKhmliEEWf0xsQaKieS4RTIgtoRtJijfdojyx4nKXxob4BtL2JeovsgXubdhybD3Q6nFPwG2lrA1M/ddolwJt0yCUoJ8iDl9EEZ1HnqcR+33kpU/X2Lsym10Rn4J9g5vCDlQat/XSIb93m6mE8NJxvCH2lLJMCuzO8LWocQRVgUs51rZYr9HqcU/xt5WbESONJEj3Ra7fBmB6oooV8KtkTO8kQrhiAhz//U8nlAj0SpAvsIxBfb/awXspxIkABnma8kJq1xFjrAiYDnXjK1OpQybIRyDFceD5IY3AtYTsbkSBGHpfEB1yNG8YtwkBfBqCVtNJ8ZVETvCyolkWDKFI2w1kQw2YsyKFQRWjGXmSgjNBrtdw1CGvHj7FpboBDvvUHVrPa8YN8ke+I3BfzWtGFdD7AjLPPPIO9+3RO4ISyeSwcbKEZaHLEiUK38esY/wBEEYnwxRrsZgj1m5ekDZphQTynINpI4w34GlHu8FZRe24zaWvkvUs9I0Q/SOeTcDpY6wPGRB16pcPQL/HPjbCcssgP+D6uD/MGG5gjCUhGGG/K58fKkY/yH8wDJsNsYmHzn/DP8ZhD3tUlfBspXbaKJyQtt0vgO+Rc3MbgizIWRuctRyvokVSpGcmgj4yhL2hihX/A51g35gWuUK4Bd1uT+gKo7MZN0mL5yOrEqO7Sm64UtiS5gHwLcD4j7T/8B+pr8Dy7DbRMB92F2NvSHjEfc9Pjfu3Lyz+P/eI60pjqlOrwbIM5QHVJtL8F9eXCp77MpVyjzKVeoIy0MXdk3K1W9Rf9bcMn+G6vz+BPw18Ot5xRE8eaEddefziXHX5PQfQbBFzZDYHuhxKGEE4QxWE5TRKCXZBGVdQopdYYkc6Vac9gO2fDDEbYgdaTJDnq4yIkc5O87YqDC3ouLDGrU+Hc0rxgmfAX+Jagh/xW1M5d4yFaJUXQMVqiObZEePcDPEE5QRMZ2R/wdUXd9OVN45pJy3eelhYLpzyrDNmtl4j33GOOfGlKsvgL8D/sncgvTwM9RU7jfAv2b6pcqlkXd+p5gr7St+U8OXpheuDzmnTBhKPEEZGUoxmIoNt2PkfncsUbl6RK3XJvOKMZgI+BvgP3LfRu85xwrWGvPDssTvlOqNJf3eM71wXaQ94fkEMgjXRzxy/hF2Y/437DNaW+y2YLYddQ0PyPEjV8vSlKsc+Jdc95lFYvR+TGHxTzzTxxb/aqAcwnWQOsJephJiICl+RtM6pjPc+vq9J4YtT2TYH94fB+TTMKTsqYlHzn+N/V7usSv9NsWqMZZf4944kiHK1VWyFOVqKcbqoRCj9358p9dji38VRoybZI2/jWKG3T7ha/xtnCrPeH2kjrA8UBnXyo5h9yDG/t9uLhNlcaQWf33nb4xdQTLtEC60dGtH2RuLf+JI05S1rd3fW+Ldy/EjN8fcysyaZRqrh0I3ev/PwL+bV5xZyB1hMf2j4cjiXwyW5H4oBsRNe/LJL5BjKBFue6vdNGLcDOXcAkxIYvHPaNvDBrtx9Bp7Xd9jHwy6ZhNTiz8ct9EdalnRdgZTgihXV8dcytW1GKuH4mfAv0UZvH9k2TtApiSm/wFgm1YfSkT4Vy8UyAxaSFaOsFdEoQ5JxO3U3QSz8vPG5XVmi7sP2jjCVo6wvPN7h125ihz5zMkGvxnQEvuM4c8Zvx5uMb+BAJRynI1R6NTKVUhj9VAP3SmJUOvr/4b7MnrvM9y0ETnC8oF5vWO4XUwfX54hh2Bn5QjbTSTDLVE6whJup+6mFv/8wnwz7A9lcM9aRbhnYfPO770jbuIIuwZy5j2tfeUIy8cqdErlKuf6jdVD8Qvgv6OMGu/B6L3ErFyluCt3YvF/u0gaYYlE2EfuILO951AOjB9jH8XvzshvKjKLf35hvjY7KFB90NoRnjnCni3+tkFo5MjrGtgzn3KV4h7Y78cqeArl6taM1UPSGL1/An45syxLJLL4FxPKIEzD2hH2xLKXsCrMD8wEu62O7QGbXi6OFwmnykeC3SZpM54oFxFjX8XIRyw3w10nM0fY3uJfcj2vGhrC3hGWjlx25gj7xIj9ypgKzxr4T8A/HrGMW+AzlPb+/7h+o/cE8wxDbImf4W5ctnQJZpuFnSMvYblEuM8QsoUthQJzPc6xLw2Z4veRGdLl2JUImz+YBy7JIGmWQWbxH9NG74l+hcFltuJKa+IWDtX9hHlm+gH1/NuPVO7KEbYbqUxgHOXqC+C/cv1TmVNzC0bvEcM6gnNfCvtgKCc/Ix9hGayxz/BsWfas1ZSYlla+QSmge9R9rDzzigeUu2SzhdTivx+pPP0dpTY2PenLQLIsgQS/Z1XsCNsyzgAqwn3kz9qj3MIjjpGQytUj8N9Q9kRjcyD8w7TqCc9RmvfYNmMR92n0LoQj4vJDWhmQB5zfHmPsS1GvLHc5akk8oBSvFUrZKLSwZ8wDntjgl1ryL8+Ua062I+T5grpHlSNOinuAuQ0mzTKIuHxm7dxB9qWMOiMYQrl6RE2TTmWs/kfmUTp+ybTXem9G72PTN+LMGH6YpslvCSSE2RnpOjm6y7ntocRtyBshM1e+PKCU3JT+upkY/CJL3PI8cWbjmfAy+yhW4FaemhlGExHuwUzCcvsbwcClytWUxuoV878Y+ZV298FUs3Ri9B6GCvfsSuoIK3rSCpexxazIPaCU3u2Eslw7D6j7lda/c8wjdNNyic1OqLxQpqnZBM7PV7Fa47a12jryWOFewop6yhYWxp+dmW4N/F/U6eNjK1Z/j5o5+DnzKlY6r8CfA/8CNZM2NrrR+28nKE8QpmTnCFtPJMMt8Z52FqR0xEs1d2KJA9c1Y/JM2IHQJ/wUqxi3UveGe5DgSitcIUOVqy+An1CjzLF3AR6A/wL8I5Y7cv0DrZJVTVDez1AK7U/IQ0e4HSrUQ8zEI9MdT7B0nlCbXT5iv18Nq/q7dMSJNXfiiOfKY2lsAub1Neo+Vh5x97hnnraOfFJu8wiGu2bIrNO/Av5mLEE0DsAPXJed0R9QM2trpnlXYkS7jLIduawh5Ay3vcmxGxbKgbP3wx77IaIZsiwLp7sBE9R9MT3U0/o7d+SXGOKbKFxCLYhPhK0nW894O9zLgX0bM1xhS6dEKftjYtvwwgRll+cmHKJc/dNzCxnAXMbqodjSbiuVM74EwZ899hOxV9OJsWiqzu8C1d+4Hj5g3zCQWNw6tsNOl8YbI70jrocN9o0wDZkjLMVv11rsJc30lIyvHLrq99hln81STk2vmN9YPSTb+iOn0wtzUKDee+jDFvuo2zePEFTMd9DgNZPTr1wVuJWrCHsdKIaLNAsZ0+8qzei/99/hnk3beJYVe8YTFsLcD/2/B/6KZS1theTX9UeULGFKKvyXRypHmG8eodhjXxpcIcrVuRTYldYEt71VHlya8Hxk+rqxoV+xesGtPKXcxunrgoG5HvYH4K9Risc98Gvg3zPteWBzsaG/0/HlMCDuRxY8RbxgIov/HMtBe2RpcAxy7G0ywW1vlYcVJThbplesdvQvBb7Rbwy/DSLNMkhvsNyCC2ZD51Cu7vVQTP2MrHtQsoTrwGWIOzUVarRvkulelgajEfLMHWEpdsX1heUf4LofKd+I02uP6/L62swb6r6Wjjhrj3yuiRCHFi+t3C+5YHBx7jlX5/BH1JEFKfenWOk0StbnTHNGliDYiBxhxUQydNk7wtKJZJiTxOL/dmG+tpnID9iPENhfWOY1EqFmwMuO/wrVJnwUojXu9hMjs+w3zxTKVYU6L+TPud5dgGMw9UGkgtAlcYRVE8nQZe8IW00kwxIpLkyfn5Fmf2GZ10SMWu4rUUuoD5p/DvwO9zlWDb/CfSgudbhPXsIVM/ayYIU6/0mw0xxEmiPGjcK0JI6wfCIZuhSoWRrTw+cR9bArpxPnZsgZZgv5yvXsFAyBzdYvw69fbpYCi554a8/8hCtnymVBQRCWRewIKyeSwUTuCEsnkuHWyBm2tLgbR4ybpHn3YNETL2HYy9B1qjPTCTMhRwMIock1d4p5lPZE+/DOsL/6QT991zTqfqV9COSG8HskDRQ3ZvjZOvnA+DYK7EcyJIHKuEdy7Pe1y248MWYhYpy68wm/M7Yi3O3jDXXPf2MJL4YIJcyPKFdCaHLaTmSDWbna0nYWKXblaqO5TcpViRiGdgm1e+acfELtfs1xHx0gnMceP+XqmdtYeo1Qdnor/JVKX95Qfc/WU44ct53VhvFfmzYmY+58dx3Js9gd97IsKMxBcUYa026n6DIxhIWSO8Ju3V4ltfjnAfLee8bbBihrLmKUXVOOesH994RXrJ5RSv7WI25Uy+LaZfipziu+RChhWcjMlTAmycj539I5McIxtvOuwHwGkdBPhf0VQw2vXNcuwYj2rK4U+yz4UJ4Mfq8oxW3vmUdEv2KlvxMx9sxXuAJk5koYk8jgd+55Pfn5YghXSOEISyaS4RbZ9YRvJpAhJGvUMQkfuFyxekMpVZ9z/LLlV9QRCzFhFStQCmHlmadwRcjMlTA1xZnpKot/ckGewnIp6H/FiDB89+S6J3x3lhTXz3coxbLq+O8YrnAmKCWsT9n7Fdfdd2UcK6FzkE9QRnpOIlGuhDFJAuZVWPyjgGUIy6FwhKVc/0xmimofMcfv90ss8Yv6e6P5Rdh3l5lY02+zlnGfCtYe8wCuHJhPhrKf6jsk9Duu/z7HzG8DOXf5VkS5EsbE1MHkZ+ZVWPyTC/K8Rb70iLPB3il9RO7nJUS0ClLkiGfbjWl7KFf1t+9BoEXnd4LfGUsbrv+hPwcxSqnyMZ5/wjyDGDnSlAPlEWZGlCthLBKLf3lmfhXK9qE71R6fmd+tkveER7hnFLcs3wYkn1uADinzvbjWRq65I/xthR65rdmrF9S15Cij9yGn1PuyQSlLPq+0ecK+lOayzyqHCCTMjyhXwlhEFv/ygjwLTpWrxLPc/IJyb4kV9ofAE8tRrFZzC3DFdHf85Qwz9t5iXyZbOm8o2XNOr2EVsJyozm+D/711KVbCjSHKlTAWqcU/vyDPgtNp9+7ylhzP4GbjCNtPJEMfCe6HUDGJFNOTOsIKzzzeOFYidgxvEw+0szHXwDOtMlWMXFaMui8Zw16+7PNCZxuvZ6YTZkSUK2EsEoPfy4V55pin9VNkZsqHNfZR9tTnG20s/jHu2bVXrnNG5VIqjzjPqP+4qH/vcO+4tL0gG5Sh/J7lt6vNBGUktCe9D1VUG2U374mXOsLKgWVORYn5cGcbEf1nfhUGf5fRuqn8PiP3FyboQ0S5EsYiMfjlF+ZpS58EyPvWiXA/iLaTSNFyru3LPqQQV8hHg1+Fqv+F5rej/yiLNWoGxvYw2qHaVuUn2k2y4fy6+oxSrCqPuLEjrDiz/LHZ4T8bF9HfR2eY27fr9TepwW+LexdtjN+Lti9ClCthDGLMMyR5gLxNJ0yvuO5XdkzBHvssRfPS2GtgO7cAF9CMzMv6U2i/wT57oR+8u+kpI8Lv8MrmKIAC+NES57GOs+rJ65ZJz0gz5L2DDStHWHWGDEtihapHrmXUT4QbOG1Q/5utDTyg2siaEfs9Ua6EMUgt/nmAvHP67a6EY7a479GW6+jAv2OZSyQV7fJErvk37pLLN3L4kOB3eKV+FECBuq+2kf5XqIfVxlOGe+cT6t6WA9LEuI9wqM6WZl5ilPLis0yXBSy3Qil0BXaF7gH13skVw/8vL0S5EsYgNfg9E6aT2ON3Xo+gyHBPkb9yHQ/OF5ZrYF1w5inOHaIL0maoh0Ufph1rG9wG2t+gHj67M+S6F55R9zE/I+22J7w4I885SVFt1efMr8YmrQosQ0lri+uaMfuqjrcl8CBT3i0ojEFs8NsFyrvkcsP4e2FH/wN3Pb4YF/Md9/E+weSCtJlHHNtRAJVH+u89y7g3nlEH96acp1jt6FdCzsl3ahKUclKiznzzUaxeUPetHEekfxj09L3P9oHjAUQSonBRroSp2AfMa3tGmiJg+Usnxu/dfE8sz0D8DfXA+gR8jXqJ7npOgRZAHiCPvjOW9igl1oUr/b3xxLFSta4/Kf2zmBHtDsK+NvrpLOmmY4NSSn5EzZD7nvn1zARG5bQKls+A/AH1f/xIq2jF5xYsy4LCFIQ+nHKP3/u7dEKWv3Ri+g2a515m+2zGspdKMlK+H/Fb+l3jNgS+d5rT3nec9icrxrH93I6QZ0hShh1QC/71MRQFSs4dfjNqoK7pQ52mPKdQmbkSpmAbOL8K84xLGricW+UNNQtRzSuG0GHIYMGHN+CXDHuQpcihlTo57QxqwrSbP5rDUW+FF+AvmMfGs0IpwF/Tv0wYBFGuhLF5Zpyp380Ied4Db0wzHS8MI3aE5Wfk90y7e3AIFeohNMkD6ArY0NoSTUkzALoFXlEn1CfM3+9sUXKMvtwqypUwNuuR8i1Ry42CP6JYLZc4UD5vqNF5yvkKQYGfIbAwDk07LecV42JeUEpVzLJ2mpaoAcSXDDthfhCiXAlj8h3jPsg3+D8AqvHEuApeWMbIUTATOcIqzzw+0S5dXUqBKFhz0Mw4FvOKcTZvqEHvX6CuYzenMD3kqDr+JSMM1EW5EsZiivOTygFlFKNJsXw+ojq6cl4xBAeJI6zwSJ+hRuPlxZIclxsjR59MwTNqlifl+trpK0o5+SVqkJBxXf1tjpL5c9Ssb5D6LrsFhbFYMc1s0Zb21RERI07zXiFPtFulhWUTXZi+DCCDiYr2kMV4pDJugTXqPkX174j+3Z9F/cm53jaazi1AQEraw0RjLhysiHIljEGGf6XccfmOmLT+3nP+uU0uGcoz85yLAjUKK2cou8T8cmG4rZ1PoVmz3PO8KlSbjmeV4nJyR1h5Yd4F1zVbc03McWxLyYXL66JcCWNQDoi7G0mGoeTczsO/Yj4bsxLZyXmrlHMLcCE5t9PGhYVzyzZXX8wtgCAIgiAI98ctK1f/bG4BBEEQBEG4P25ZuRIEQRAEQZgcUa4EQRAEQRACIsqVIAiCIAhCQES5EgRBEARBCIgoV4IgCIIgCAER5UoQBEEQBCEgolwJgiAIgiAERJQrQRAEQRCEgIhyJQiXkwOH+pN6ptloaTYjyDQGOa3Mgh85cs+E5RCj+qjmI7TkBGyr8m5BIQQxx+8IzDC/hyyvv7ec/4Jl4bpJML8QtULVjx3zvRdxqSQc37Md5ndyroFV7S5Y7oughelZoQZx7wxhL3XYfjJp/Elo637BFdVpUa6EEJT19/v6e81pI8i08GxkeYTlEtHWgy5foepGMpEs10LE6T3bGeJlmB+ewn2TAd87wt+h2tx+AlmGEmHvLxaNLAsKodhp7gzVKHQ29fcT5lktQQDV0a9nKjtG1dOcZQ8ATA+bGFGsboUM1Z/mAfJKOVas3oDvgI+ovvg1QBlLIqadhctmlENmroRg7FDTtw/1Z0WrcKXAoxZPEEB18BuUIr5DzVzBfDNXMfBN7c5nksGXlGMZ01mkEMYgI9xszUZzv6DqSdWJszL4XSsxbRsu5hNDlCshLFvair2mVaTW9fcz7ofWivbBusfeOOL6Qx2n6vEH9QBv8i7rT4zqyDZavIR21q2RdUWrAPiyop1qLzzTxKjOb09/Z9fkD0rOvCd+VKeJ698+cqX1p2TcJYOKY+Uq7omfoK6lxH6vYk7rQoK6np0hTcSxUhfTPogKQ95p/V3W4d04Y5NynnIV4y97wnltYUgZDau6vLLOO6b9//KT2Mcyrur89444USevlLZ9llrcrP7tKhOO29MO+2x8Wn9XtYxNOlsZuqx6+j55TMQcK2lrzG1l35PHqpapxK9vmosI/zYMp3UuLIfDwfezPgznpwH5h/4MlXdOWTkcDvlAeQ/1Nc4pc/cTd+RLO36ZJV1yOBxKw/Xlh8MhMsTfdMro86f+3bA5HA5b7bftf+jKVdZ+rv9uZbgW03Xrsm4Oh8NO+10d7P9tcjgcisMpxcF8r5o0lSHNzhKfjjxN/nq559aR7v9g8s8HXLvturt1Qf+PqsPpf6KXr9OVZWuJZ/u/9HJD3DObXE2dqyzhLtk3hrhd2ZODX1vQ77vO0Lq2136b0mSH03Zmqwv6dUSddFV9HcnhuI3kB9V3dfOKann1uIeDvW/T88sMZXTl1WXVOaferLX05RnpTfWlclzrGJ+0c7984x560pnqXKH9vlh2sbkSQlICn7TfGe2s1Svm0UGEGg09GsLeM86MSQr8xiPelmO5Huk/NmHD6bVsObVB08mAD9rvB+BbzDM4O8y2Ne8w36sYNep9MIR9wLxzb9WRp8l/TJueVHNXhvAYdR1dGWzXrbPheAT/QP9/YiOx+H/LNDYeL/W3fj0xqs694Z4hSiz+39Av+xa/tpBa0n+wlLHBXNe+Oo36DyQoO6JuO3tnkUln10n3gOqj9hy3kfe45e22p+9xz7jGtGYTfWWEItHc+4FpN5j7yAfUtSaGsGshY4L+TZSrloj2jIs5Ple5I8LAVnPrHerOEj/juLP7GmVo2fCe8PYkzb1+qz+ueG+0DzRwd/qgGugbx4aiD7g70eb6nzv+Sed3xnEH8DXKOLXhPe1W/IYNbYf+BvyKYwX4N5w+FNaa+w34Jcf/SWgiju/P3hBnTXsdn4AvOVY0Ykf+zf+t398Hju9vgbqfDU91GetOXhXKVuxz4Occ35fUIUMockN5qSHMRMWx7HrdSQ3xdYa0BVsZK0PcTHO/4FfXNpr7qU7TtOOsG7nDV5y2zw+oNvja8U87aWNahaNpF/r1rR3lPqLqXLeMVSfemuN7/GX9OYdYcxcD0kUcX0vzv+h95eY8kUalwK8N679H699EuRJCk3OqWIB5hgSOO5ev63gZx51WFkCuLt+hOpHIEecN1UElA/J91dLonWTak+7rOo5+3d1ys078Laqj+Kj5rzppVh33rv7+ZIkTcazop7Q7b/TrCUGGqi8lrYL5hFkRXxnSbTW/pKesL1HX8skSXnH8ACrrMopOvAz1YCnrNLoMcY8MIcg1d9r51sNMZBzLvtPC4p60vm1hhf3+RJ24Ce3//sZxXXPtYmuUutc67l4rp6s0d9Hbp84LrQ2mjZXm3tTlrmlldZULSrnvK6PgeOY2J8zminJA3BVtv/1Ca5uWanH6BplzUNHfhmOOB6gpfnVuMKJcCWOw7fx+wm4EqT/Id5p7r7mTC+Xp8ozfdv+MVu7urJKNdZ2m4nh0F/XIs63dlT2a171KNXfM8axV7pEm6chVaL9dsp3DI+qaGhmfMT94Io5n9xo5Si1O4ijnifbai2EinlB1fl+a31ByzZ12vvUwE1XndzGg3Ay/ttAto3TETTX3vpPWlk5Pk2vuQnNHjjLXtO1Tn4nJDHl2SSzllfW3a/XhTSujsEdbBInm3mvugmEDxiUSa+5u/1aGLEiUK2EMdp3fW0u8qPO70ty55g5t65P3xlDsz8i7srgTR5r8wnIKza0vscaWOHDckUSaO7HEmZOk4845nblysQsoC6gHdME8r7WpOF0O9bG3alhznuz7AXEzzzIizV165q2nSWnrwqbjb2OvuQuL20asubda2YlH2oL2GiuP+KGJBsRNNHfeCSs1d3yWJPOSau58zILkKAZhDKrO78ISL9HcvjND10SuuU0G5Usk0tzlyGV9RD0UK9T9aezrckeaJt5c7Dg1hp2anHbAsdH8+tgxvuxb/DaLnEuiuR8xb4SZgjE3d4xBQpjNQQX+R6bcNaJcCXNSau5kJhnGJNXc16g8RhOVs6U9H22De+bhFfNMVB5QHhsJrXLyhnpY7YHfTVC2Tk6rwHzQ/FwkjC97zLFi9aku4/uAZRSae8668MRyZnZt5LQDkTRQnonmLgPleZOIciXMSam5uzM7qeb2NaReXSDLGEQj513V7kTz140yK80dG9KbKDV30gmzpbmULa1yZZq9KjT3I9PsVIoMfivNvZ1IDhO5p5/OSnNvGUd2vYzvaO0afZSrRHNH2AdbVef3xiPvUJS0ykqB/7L0XBSau1lCLj3T6UpZroVFmtsnrzmJe8LTzu8oZOFicyXMja44rTR3qrkLR/qo/t6wjKn6SHOnmrsIkLc++5Va3EXH3RjtPnLc2aw0d665S839nvYht2a8+1txvBV6Ywh3bV8fg6QnPK+/o1GlMFNx3G587a0a8vo7CiJNi56fTxm55v6K9p2ke+zL6HqaR6ad8S40dzZRmekFafccG+3vHHFjzV1Yyo84XpLX420x26Dl2mdqYoNfrrkT/Pq3hOF2nqJcCbOz19w71INzTTuTAe6GuanTfeOIMyVb2ldi6EskeYC895p7h+rgM9QBlqY43d8FqqPYcmx7o8fJO+nzOvxbxmWruU1nm+019w513THqejaEf9lzI0NsCV9zOqq3xR2D3OL2Yc34sme0D6WGpBOn6Pz+HviJfps6/TiNPa1SltIeTzIGe839jvZ4goj2eJDQZKj/Jjoz/VZzv0fJuKp/x7Sv+8m0ePtOmh2n9UXftQvqv31ff6JO+uZzKTGqrXc/qRZHl6lpw7o8heZ+wK9/i2ivIfEVVpQrYW62tKOrB5QNiF7RXzgdcRWa+x2tohD6HKZzeAT+xLHy8koYY9Idx/fqe46XXEz3aqO5H4AfObWLKTpp9FmkB47PFRqLguOZuU0nfMPptf8JdT3fEGYWJud4pP97ju9nqbm/qsP10e4j043Qc4vbRqm5x5K96JTxY6eM5mHWUHF8rlvDK24bxY3mfqRVyn6PqtuRl7TDKTmWt7mPP9UyhNpokWvuD6h6npyZ15bjfvE9qo891Pl+z+mmgIrj6/zAaX3ZnCnPJTyi2nr3k2pxCk7b8F77XWHu396Qc66EG6NCNY43Q1hzSGCXPaed7xPjvlzYhzdOT/p9I9wyVsXwe1WiTmU38WJJszGU8ZHxbSy2mrs7e1Vhv/aQrB1hO8z1zqQgjE1Oe3r3ziP+jtMDVEPLvjfk94njQ26jTviG4zbzSn97KVB1euy6YGKD/SDaUGwJN1CsUO2mL7+y83uDXcH9FfMs8/mS9YRvOK07WwL3b58dDgffuGuGLw1UqFcgzMGa8Zcy5uZrlmtUmWru3CN+RDu9D35vYE9pT9gtUNPGcR1WdNJGtKO/EntDSjQZcg9/Payqy800OXaWsnRZdXls/joRw+9VzHGnU9Jvg9HE39MuKTZl5o60LiLc/0OquU3hEcfX3sjSlSfGXBds/joJ7XKCKe+0/pSoe6jLVHB6AG4jazcfXyLae9aXR1NehdkOK+Vy2W3+PmU0fl0i1P/SyFzSzqh8ZohPHX/FcV3Yc3rdNnlt/mn9XRny0uOk2u+S9m0D3XimvPrKiGmXpSvUPasssviScbzU3ZS9w94frjieNbPFTWjvZUEra4qaPQL7/+gion/WrjTIlOBuwzH+/ZsuQ4WnfeMQ5eoL4D94xv0JpfX+L+BvfQsIzBB5bfwP4H8HkGUsfse4SzWCIAhjktC+KqchpX0gP3OdJ4ELihi1/PjKnZ2LNeQohj9wXZX82uQVBEG4N1aoVYY9SslacWzbk08rjhCYXef7bhgycyUIgiAIIdlhPzVeZq2unwPKRm01sxyTIwbtgiAIwlwUmE0b7vKBfIN8zp3+jzJzJQiCIMxNwuWG/4KwGES5EgRBEARBCIgsCwqCIAiCIARElCtBEARBEISAiHIlCIIgCIIQEFGuBEEQBEEQAiLKlSAIgiAIQkBEuRIEQRAEQQiIKFeCIAiCIAgBEeVKEARBEAQhIKJcCYIgCIIgBOT/A+cxjGiXbWNpAAAAAElFTkSuQmCC';
+  // 建立一張字卡的底色+裝飾快取（手機專用，上限 3 張輪替）
+  function buildDecoCache(s, idx) {
+    var cacheC = document.createElement('canvas');
+    cacheC.width = SC.width; cacheC.height = SC.height;
+    var mainSx = sx;
+    sx = cacheC.getContext('2d');
+    sx.setTransform(TEX_SCALE, 0, 0, TEX_SCALE, 0, 0);
+    sx.fillStyle = s.bg; sx.fillRect(0, 0, 1280, 720);
+    deco(s);
+    sx = mainSx;
+    decoCache[idx] = cacheC;
+    decoCacheOrder.push(idx);
+    while (decoCacheOrder.length > 3) {
+      var evict = decoCacheOrder.shift();
+      if (evict !== idx) delete decoCache[evict];
+    }
+    return cacheC;
+  }
+  // 等待時預跑字卡：把一張字卡完整畫一次到幕後畫布（不碰大螢幕貼圖），
+  // 先建好裝飾快取、暖好字體字形與繪圖路徑，真正轉場時只剩貼圖上傳，
+  // 不會在換頁那一刻才第一次畫而盪一下。
+  var prewarmCanvas = null, prewarmed = {};
+  function prewarmSlide(idx) {
+    if (idx < 0 || idx >= SLIDES.length) return;
+    if (coarsePointer && decoCache[idx] && prewarmed[idx]) return;
+    if (!coarsePointer && prewarmed[idx]) return;
+    prewarmed[idx] = true;
+    if (!prewarmCanvas) {
+      prewarmCanvas = document.createElement('canvas');
+      prewarmCanvas.width = SC.width; prewarmCanvas.height = SC.height;
+    }
+    var mainSx = sx;
+    sx = prewarmCanvas.getContext('2d');
+    try { drawSlide(SLIDES[idx], idx, 1, 1, 0); } catch (e) { /* 預跑失敗不影響播放 */ }
+    sx = mainSx;
+  }
   function drawSlide(s, idx, p, prog, offsetX) {
-    sx.setTransform(TEX_SCALE, 0, 0, TEX_SCALE, (offsetX || 0) * TEX_SCALE, 0);
+    sx.setTransform(TEX_SCALE * SLIDE_ZOOM, 0, 0, TEX_SCALE * SLIDE_ZOOM,
+      TEX_SCALE * ((offsetX || 0) - (SLIDE_ZOOM - 1) * 640),
+      TEX_SCALE * (-(SLIDE_ZOOM - 1) * 360));
     var e = ease(Math.min(1, p));
     // 字卡先定位（滑入站穩），數字才開始跑
     var np = clamp01((p - 0.38) / 0.62);
     var ne = ease(np);
-    sx.fillStyle = s.bg; sx.fillRect(0, 0, 1280, 720);
-    deco(s);
+    if (coarsePointer) {
+      // 底色+裝飾（雪點/花環/聖誕樹約 120 個路徑）用快取貼圖，
+      // 轉場與數字跑動不再每幀重畫裝飾。
+      sx.drawImage(decoCache[idx] || buildDecoCache(s, idx), 0, 0, 1280, 720);
+    } else {
+      sx.fillStyle = s.bg; sx.fillRect(0, 0, 1280, 720);
+      deco(s);
+    }
     sx.fillStyle = s.fg; sx.textBaseline = 'middle';
     if (s.type === 'title') {
       sx.textAlign = 'center';
@@ -5678,10 +5716,11 @@ three/build/three.module.js:
     // 手機關抗鋸齒：像素比本身已是超取樣，再開 MSAA 是雙重成本、最容易掉幀
     renderer = new THREE.WebGLRenderer({ antialias: !coarsePointer, powerPreference: 'high-performance' });
   } catch (err) { showErr('此裝置不支援 WebGL'); return; }
-  // 手機上限 1.75、桌機 2.0；卡頓時自動降解析（一般下限 1.5，
-  // 真的很卡才降到 1.0），順暢優先但不輕易糊字。
-  var maxPR = Math.min(window.devicePixelRatio || 1, coarsePointer ? 1.75 : 2);
-  var minPR = Math.min(maxPR, 1.0);
+  // 解析度不糊：手機上限提高到 2.0（原 1.75）、下限 1.5（原 1.0），
+  // 大螢幕文字保持銳利；多出的成本用裝飾快取、手機不建 mipmap、
+  // 等待時預跑字卡與重繪限速抵銷，真的卡頓時仍會自動降到 1.5。
+  var maxPR = Math.min(window.devicePixelRatio || 1, 2);
+  var minPR = Math.min(maxPR, coarsePointer ? 1.5 : 1.0);
   var curPR = maxPR;
   renderer.setPixelRatio(curPR);
   renderer.shadowMap.enabled = true;
@@ -5711,7 +5750,7 @@ three/build/three.module.js:
   var introStarted = false, introPlaying = false;
   var pageReady = false, fontsReady = false;
   if (document.fonts && document.fonts.ready)
-    document.fonts.ready.then(function () { fontsReady = true; });
+    document.fonts.ready.then(function () { fontsReady = true; decoCache = {}; decoCacheOrder = []; prewarmed = {}; drawnIdx = -1; });
   else fontsReady = true;
   setTimeout(function () { fontsReady = true; }, 2500); // 字體慢也不卡住
   var introDimT = 0; // 0 = house lights up, 1 = dark theater, title card
@@ -5724,6 +5763,7 @@ three/build/three.module.js:
   var finaleCamT = 0;
   var FINALE_CAM = { y: 6.4, z: 7.8, ly: 3.1, fovAdd: 16 };
   var camCur = null; // 目前實際鏡頭，平滑趨近目標，播放圖卡時不跳動
+  var camDirty = true; // resize 後強制重算投影，其餘時間鏡頭沒變就跳過
   function applyCamera() {
     var t = ease01(camT);
     var far = 1 - t;
@@ -5746,6 +5786,16 @@ three/build/three.module.js:
         if (Math.abs(want[key] - camCur[key]) < 0.001) camCur[key] = want[key];
       });
     }
+    // 程式減肥：鏡頭已趨近目標且沒 resize 時，不再每幀 lookAt＋
+    // 重算投影矩陣（播放字卡的大部分時間鏡頭是靜止的）。
+    var camMoved = !camCur._applied ||
+      Math.abs(camCur.fov - camCur._applied.fov) > 0.0001 ||
+      Math.abs(camCur.y - camCur._applied.y) > 0.0001 ||
+      Math.abs(camCur.z - camCur._applied.z) > 0.0001 ||
+      Math.abs(camCur.ly - camCur._applied.ly) > 0.0001;
+    if (!camMoved && !camDirty) return;
+    camDirty = false;
+    camCur._applied = { fov: camCur.fov, y: camCur.y, z: camCur.z, ly: camCur.ly };
     camera.fov = camCur.fov;
     camera.position.set(camCur.x, camCur.y, camCur.z);
     camera.lookAt(CAM.lx, camCur.ly, CAM.lz);
@@ -5836,12 +5886,16 @@ three/build/three.module.js:
   /* screen + frame + curtains + marquee */
   var screenTex = new THREE.CanvasTexture(SC);
   if (THREE.SRGBColorSpace) screenTex.colorSpace = THREE.SRGBColorSpace;
-  // 高解析貼圖縮小顯示需要 mipmap + 各向異性過濾，不然文字邊緣
-  // 會閃爍、鋸齒，看起來一樣糊。重繪已限速，建 mipmap 成本可控。
-  screenTex.minFilter = THREE.LinearMipmapLinearFilter;
+  // 桌機：高解析貼圖縮小顯示用 mipmap + 各向異性過濾，文字邊緣不閃爍。
+  // 手機：每次重繪上傳都重建整條 mipmap 是主要卡頓來源之一，且
+  // trilinear 混層會把文字抹糊；改用 Linear 直接取樣，字更銳利、
+  // 上傳只送一層。字卡幾乎正對鏡頭、移動緩慢，鋸齒閃爍不明顯。
+  screenTex.minFilter = coarsePointer ? THREE.LinearFilter
+                                      : THREE.LinearMipmapLinearFilter;
   screenTex.magFilter = THREE.LinearFilter;
-  screenTex.generateMipmaps = true;
-  screenTex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+  screenTex.generateMipmaps = !coarsePointer;
+  screenTex.anisotropy = coarsePointer ? 1
+    : Math.min(8, renderer.capabilities.getMaxAnisotropy());
   var frameMesh = box(17.4, 10.1, 0.5, 0x0d0d18, 0, 7.55, -9.35, scene, 0.6);
   frameMesh.castShadow = false;
   var screenMesh = new THREE.Mesh(new THREE.PlaneGeometry(16.4, 9.225),
@@ -7327,8 +7381,14 @@ three/build/three.module.js:
     var prog = clamp01((now - finaleStart) / dur);
     finaleT = finaleFrom + (target - finaleFrom) * prog;
     people.forEach(function (p) {
-      var local = clamp01((finaleT - p.finaleDelay) / (1 - 0.3));
-      var prevX = p.g.position.x, prevZ = p.g.position.z;
+      // 最後一排內側（Xuan 陶小姐、Zi-Xuan 黃小姐）的 finaleDelay
+      // 最高可達約 0.32，若固定除以 0.7，finaleT 到 1 時 local 只到
+      // 約 0.97，永遠達不到 0.995 的站定位門檻，會卡在台前原地踏步、
+      // 不拍手也不鞠躬。延遲超過 0.28 的人改用剩餘時間當分母，
+      // 走快一點點，保證 finaleT=0.98 前一定走完全程站定位；
+      // 其他人分母維持 0.7，上台節奏不變。
+      var walkSpan = Math.min(0.7, Math.max(0.35, 0.98 - p.finaleDelay));
+      var local = clamp01((finaleT - p.finaleDelay) / walkSpan);
       var pt = pathPoint(p, local);
       p.walking = local > 0.005 && local < 0.995;
       p.onStage = target === 1 && local >= 0.995;
@@ -8162,6 +8222,7 @@ three/build/three.module.js:
       neon.scale.set(neonScale, neonScale, 1);
       neon.position.y = aspect < 1.05 ? 14.8 : 15.05;
     }
+    camDirty = true;
     applyCamera();
   }
   window.addEventListener('resize', resize);
@@ -8186,6 +8247,97 @@ three/build/three.module.js:
     clickTotal++;
     clickEl.textContent = '本次點擊 ' + clickTotal + ' 次';
   });
+
+  /* 動畫預跑：等待按「點我進入」時，封面遮住放映廳，先在幕後把
+     人物各種動作、謝幕上台路徑、拍手鞠躬、彩帶、驚嘆號與交談泡泡
+     全部跑過一遍並 render 一幀，讓 shader 編譯、幾何與貼圖上傳、
+     動畫程式路徑都先暖好，正式播放第一次出現時不卡。跑完完整
+     還原所有人物與椅子狀態，使用者看到的畫面不受影響。 */
+  var animPrewarmed = false;
+  function prewarmAnimations() {
+    if (animPrewarmed || introStarted || dialogOpen) return;
+    animPrewarmed = true;
+    var now = vnow();
+    var snap = people.map(function (p) {
+      return {
+        p: p, pos: p.g.position.clone(), rotY: p.g.rotation.y,
+        scale: p.g.scale.x, baseY: p.baseY, stand: p.stand,
+        walking: p.walking, onStage: p.onStage, bow: p.bow,
+        mode: p.mode, t: p.t, dur: p.dur, nextAt: p.nextAt,
+        pendingAt: p.pendingAt, walkPhase: p.walkPhase,
+        upperY: p.upper.position.y,
+        upperRot: [p.upper.rotation.x, p.upper.rotation.z],
+        headRot: [p.head.rotation.x, p.head.rotation.y, p.head.rotation.z],
+        armRot: p.arms.map(function (a) { return [a.rotation.x, a.rotation.z]; }),
+        legRot: p.legs.map(function (l) {
+          return [l.thigh.rotation.x, l.shin.rotation.x]; }),
+        chairPos: p.chair.position.clone(), chairRotY: p.chair.rotation.y,
+        chairVisible: p.chair.visible
+      };
+    });
+    try {
+      // 人物隨機動作：每人輪一種，跑 12 步
+      people.forEach(function (p, i) {
+        p.mode = MODES[i % MODES.length]; p.t = 0; p.dur = 2; p.pendingAt = 0;
+      });
+      for (var step = 0; step < 12; step++)
+        people.forEach(function (p) { updatePerson(p, now + step * 0.16, 0.16); });
+      // 謝幕上台：沿路徑走到站定位，含走路、拍手、鞠躬與椅子撤掉
+      [0.25, 0.5, 0.75, 1].forEach(function (ft) {
+        people.forEach(function (p) {
+          var pt = pathPoint(p, ft);
+          p.g.position.set(pt.x, pt.y, pt.z);
+          p.baseY = pt.y; p.stand = 1;
+          p.walking = ft < 1; p.onStage = ft >= 1;
+          p.bow = ft >= 1 ? 0.5 : 0;
+          p.chair.visible = ft < 0.5;
+          updatePerson(p, now + ft * 2, 0.16);
+        });
+      });
+      // 彩帶、聖誕裝飾、雪、彩蛋、交談泡泡
+      burstConfetti();
+      for (var cs = 0; cs < 6; cs++) updateConfetti(0.16);
+      updateXmas(now + 1); updateSnow(0.16, now);
+      updateEggs(now + 1); updateChat(now);
+      // 平常隱藏的驚嘆號也先亮出來 render，材質與貼圖先上傳
+      namedOrder.forEach(function (p) { if (p.exclaim) p.exclaim.visible = true; });
+      chatBubbles.forEach(function (spr) { spr.visible = true; });
+      if (renderer.compile) renderer.compile(scene, camera);
+      renderer.shadowMap.needsUpdate = true;
+      renderer.render(scene, camera);
+    } catch (e) { /* 預跑失敗不影響播放 */ }
+    // 完整還原
+    snap.forEach(function (o) {
+      var p = o.p;
+      p.g.position.copy(o.pos); p.g.rotation.y = o.rotY;
+      p.g.scale.setScalar(o.scale); p.baseY = o.baseY;
+      p.stand = o.stand; p.walking = o.walking;
+      p.onStage = o.onStage; p.bow = o.bow;
+      p.mode = o.mode; p.t = o.t; p.dur = o.dur;
+      p.nextAt = o.nextAt; p.pendingAt = o.pendingAt;
+      p.walkPhase = o.walkPhase;
+      p.upper.position.y = o.upperY;
+      p.upper.rotation.x = o.upperRot[0]; p.upper.rotation.z = o.upperRot[1];
+      p.head.rotation.x = o.headRot[0]; p.head.rotation.y = o.headRot[1];
+      p.head.rotation.z = o.headRot[2];
+      p.arms.forEach(function (a, i) {
+        a.rotation.x = o.armRot[i][0]; a.rotation.z = o.armRot[i][1]; });
+      p.legs.forEach(function (l, i) {
+        l.thigh.rotation.x = o.legRot[i][0];
+        l.shin.rotation.x = o.legRot[i][1]; });
+      p.chair.position.copy(o.chairPos);
+      p.chair.rotation.y = o.chairRotY;
+      p.chair.visible = o.chairVisible;
+      if (p.exclaim) p.exclaim.visible = false;
+    });
+    confData.forEach(function (c, i) {
+      c.active = false; c.y = -10;
+      dummy.position.set(0, -10, 0); dummy.rotation.set(0, 0, 0);
+      dummy.updateMatrix(); confetti.setMatrixAt(i, dummy.matrix);
+    });
+    confetti.instanceMatrix.needsUpdate = true;
+    chatBubbles.forEach(function (spr) { spr.visible = false; });
+  }
 
   /* ---------------- main loop ---------------- */
   goTo(0, false);
@@ -8287,10 +8439,12 @@ three/build/three.module.js:
       }
       var wantDraw = trans < 1 || p < 1 || drawnIdx !== idx ||
                      SLIDES[idx].type === 'credits';
-      // 大螢幕文字重繪限速：轉場 24fps、數字跑動 15fps、感謝名單捲動 20fps，
-      // 不必跟著畫面每一幀重畫整張字卡（重繪＋貼圖上傳是最貴的固定成本）。
-      var drawRate = trans < 1 ? 1 / 24
-        : (SLIDES[idx].type === 'credits' ? 1 / 20 : 1 / 15);
+      // 大螢幕文字重繪限速：桌機轉場 24fps、感謝名單 20fps、數字 15fps；
+      // 手機轉場 20fps、感謝名單 15fps（捲動慢、看不出差別），少幾次
+      // 整張字卡重繪＋貼圖上傳，轉場比較不盪。數字跑動維持 15fps。
+      var drawRate = trans < 1 ? (coarsePointer ? 1 / 20 : 1 / 24)
+        : (SLIDES[idx].type === 'credits'
+             ? (coarsePointer ? 1 / 15 : 1 / 20) : 1 / 15);
       if (wantDraw && now - lastScreenDraw >= drawRate) {
         lastScreenDraw = now;
         if (prevIdx >= 0 && prevIdx !== idx && trans < 1) {
@@ -8304,6 +8458,13 @@ three/build/three.module.js:
         screenTex.needsUpdate = true;
         if (trans < 1) drawnIdx = -1;
       }
+
+      // 等待時預跑下一張字卡：這張已站穩、數字跑完、轉場結束的
+      // 停留期間，先把下一張完整畫一次（建快取＋暖字形），換頁時
+      // 不必第一次畫。每張只預跑一次，不佔轉場那一刻的幀時間。
+      if (pageReady && trans >= 1 && p >= 1 && idx + 1 < SLIDES.length &&
+          SLIDES[idx].type !== 'credits')
+        prewarmSlide(idx + 1);
 
       // marquee chase (only touch materials when the step changes)
       bulbPhase += dt * (reduced ? 0 : 3.2);
@@ -8341,9 +8502,13 @@ three/build/three.module.js:
       people.forEach(function (person) { updatePerson(person, now, dt); });
       updateConfetti(dt);
       updateXmas(now);
-      updateSnow(dt, now);
+      // 程式減肥：手機雪花與交談泡泡隔幀更新（30fps 看不出差別，
+      // 省下每幀 380 顆雪的位置運算＋上傳與泡泡投影夾邊）。
+      if (!coarsePointer || frameNo % 2 === 0) {
+        updateSnow(coarsePointer ? dt * 2 : dt, now);
+        updateChat(now);
+      }
       updateEggs(now);
-      updateChat(now);
 
       // adaptive resolution：掉幀就快降、順暢再慢慢升回。
       // 之前要等 4 秒才降一階、從 2.0 降到 1.5 要卡 8 秒；現在
@@ -8353,15 +8518,19 @@ three/build/three.module.js:
       if (pageReady && !dialogOpen && rawDt > 0 && rawDt < 0.25) {
         frameMsEma = frameMsEma * 0.92 + rawDt * 1000 * 0.08;
         if (now > prCooldownUntil) {
-          var prFloor = frameMsEma > 32 ? minPR : Math.min(maxPR, 1.5);
+          // 手機：平均幀時 >36ms 才允許降到 1.5 以下（原 32ms 太容易
+          // 觸發、字先糊掉）；恢復門檻放寬到 <19ms、每 2 秒升一階，
+          // 卡頓過去後清晰度更快回來，不長時間停在低解析。
+          var prFloor = frameMsEma > (coarsePointer ? 36 : 32)
+            ? minPR : Math.min(maxPR, 1.5);
           if (frameMsEma > 24 && curPR > prFloor) {
             curPR = Math.max(prFloor, curPR - 0.25);
             renderer.setPixelRatio(curPR); resize();
             prCooldownUntil = now + 1.2; frameMsEma = 20;
-          } else if (frameMsEma < 17.5 && curPR < maxPR) {
+          } else if (frameMsEma < (coarsePointer ? 19 : 17.5) && curPR < maxPR) {
             curPR = Math.min(maxPR, curPR + 0.25);
             renderer.setPixelRatio(curPR); resize();
-            prCooldownUntil = now + 3;
+            prCooldownUntil = now + (coarsePointer ? 2 : 3);
           }
         }
       }
@@ -8373,9 +8542,22 @@ three/build/three.module.js:
         pageReady = true;
         sceneReady = true; errBox.style.display = 'none';
         document.getElementById('loaderText').textContent = '放映廳準備好了';
+        // 動畫預跑在按鈕亮起前先跑完（封面遮著），不會被快速點擊跳過
+        prewarmAnimations();
         var enterBtn = document.getElementById('enterBtn');
         enterBtn.disabled = false;
         enterBtn.focus();
+        // 等待時把全部 18 張字卡都預跑（空檔一段一段做，不擋按鈕；
+        // 進場後繼續在空檔補完，停留時也會優先預跑下一張）。
+        var prewarmQueue = SLIDES.map(function (_, wi) { return wi; });
+        (function prewarmNext() {
+          if (!prewarmQueue.length) return;
+          var wi = prewarmQueue.shift();
+          if (!dialogOpen) prewarmSlide(wi);
+          if (window.requestIdleCallback)
+            window.requestIdleCallback(prewarmNext, { timeout: 1500 });
+          else setTimeout(prewarmNext, 50);
+        })();
       }
     } catch (err) {
       showErr(err && err.message ? err.message : String(err));
