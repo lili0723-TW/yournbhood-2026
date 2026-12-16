@@ -344,6 +344,21 @@
   #enterBtn:active { transform: scale(.97); }
   #enterBtn:focus-visible { outline: 3px solid #f2b04a; outline-offset: 4px; }
   #enterBtn:disabled { opacity: .45; cursor: wait; animation: none; }
+  /* 訪客號碼：封面進入按鈕下方小字，先留好高度，數字回來才淡入，
+     版面不會跳；計數失敗就一直隱形，不報錯 */
+  #visitorCount { position: relative; z-index: 1; flex: 0 0 auto;
+    display: flex; align-items: center; justify-content: center;
+    min-height: 30px; padding: 4px 16px; border-radius: 99px;
+    background: rgba(90,40,18,.5); color: #ffe9c4;
+    font-size: 14.5px; font-weight: 700; letter-spacing: .06em;
+    white-space: nowrap; opacity: 0; visibility: hidden;
+    transition: opacity .5s ease, visibility .5s; }
+  #visitorCount.show { opacity: 1; visibility: visible; }
+  #visitorCount b { color: #ffd166; font-weight: 900;
+    font-variant-numeric: tabular-nums; }
+  @media (prefers-reduced-motion: reduce) {
+    #visitorCount { transition: none; }
+  }
   @media (prefers-reduced-motion: reduce) { #enterBtn { animation: none; } }
   @media (prefers-reduced-motion: reduce) {
     #loaderBar i, #loaderText .dots::after { animation: none; }
@@ -400,6 +415,7 @@
     <div id="loaderText">正在準備放映廳<span class="dots"></span></div>
     <div id="loaderBar" aria-hidden="true"><i></i></div>
     <button id="enterBtn" type="button" disabled>點我進入</button>
+    <div id="visitorCount" role="status" aria-live="polite"></div>
   </div>
   <div id="nameBoard" role="group" aria-label="感謝同仁名字，點名字看名片">
     <button id="nameBoardHandle" type="button" aria-expanded="true" aria-controls="nameGrid"
@@ -5240,7 +5256,7 @@ three/build/three.module.js:
     { type: 'awards', bg: '#3a2a12', fg: '#fff6e0', accent: '#ffd98a', dur: 12,
       cap: '頒獎時間', sub: '今年最拚的同仁，掌聲鼓勵' },
     { type: 'finale', bg: '#8e2f3c', fg: '#fff3ec', accent: '#ffd98a', dur: 10,
-      cap: '謝幕', sub: '明年，繼續一起拚' },
+      cap: '謝幕', sub: '謝謝今年，我們會繼續努力' },
     { type: 'credits', bg: '#10142e', fg: '#f5efe4', accent: '#f2b04a', dur: 40,
       cap: '感謝同事名單', sub: '小黃製作／哪裡找得到我們／新邦城物業／高雄市新興區八德一路161號／市話079710599／IG @yournbhood／臉書 新邦城租屋／網站 www.yournbhood.com.tw／Line @480rjjod' }
   ];
@@ -5652,12 +5668,11 @@ three/build/three.module.js:
       sx.fillText('謝幕', 640, 190 - (1 - e) * 30);
       sx.fillStyle = s.fg; sx.font = '900 128px ' + FONT;
       sx.fillText('謝謝今年', 640, 320 - (1 - e) * 30);
-      sx.fillText('我們自己努力', 640, 465 - (1 - e) * 30);
-      sx.font = '500 40px ' + FONT; sx.globalAlpha = e * 0.9;
-      sx.fillText('明年，繼續一起拚', 640, 590);
+      sx.fillText('我們會繼續努力', 640, 465 - (1 - e) * 30);
       sx.fillStyle = '#ffd166';
       sx.font = 'italic 700 40px Georgia, ' + FONT;
-      sx.fillText('Merry Christmas · 聖誕快樂', 640, 654);
+      sx.globalAlpha = e * 0.9;
+      sx.fillText('Merry Christmas · 聖誕快樂', 640, 590);
       sx.globalAlpha = 1;
     } else if (s.type === 'credits') {
       // rolling thank-you credits: production credit + every colleague
@@ -6240,80 +6255,91 @@ three/build/three.module.js:
   // g: gender, style: hairstyle, outfit: dress/skirt/pants/jeans/shorts,
   // pattern: plain/stripe/dots/jacket/cardigan/hoodie/vest/polo/plaid/suspenders,
   // sleeve: long/short/puff, acc: accessories, h: height, w: build width
+  // 形象清單順序（座位另由 SEAT_ORDER 自然混坐，不照職稱階層排列；
+  // 中央階層排列只用在感謝名單上台謝幕那一幕，見 STAGE_ORDER）。
+  // 每人形象照 2026-12-16 清單：眼鏡框型、髮型、身材、膚色、服裝、
+  // 刺青、帽子、髮色都要一眼可辨識（xmas: 聖誕裝飾種類，避開遮住髮型；
+  // 'none' 只戴圍巾，留給自己戴帽子的 Ryan）。
   var NAMED_LOOKS = [
-    // Allen: navy blazer, side-part, glasses + lanyard
-    { g:'m', skin:0xe8b088, hair:0x1d1712, style:'sidepart', top:0x27355e, accent:0xf3ead8,
+    // Hunter 豐哥：壯碩、長方形黑框眼鏡、短髮、深色 polo＋識別證
+    { g:'m', skin:0xe0a878, hair:0x1a140f, style:'buzz', top:0x2a2e38, accent:0xffd166,
+      bottom:0x2c3444, shoes:0xf0ead8, shoe:'sneaker', outfit:'jeans', pattern:'polo',
+      sleeve:'short', acc:['glasses','watch','lanyard'], glass:0x14161c, glassType:'rect',
+      h:1.03, w:1.30, xmas:0 },
+    // Allen：高高瘦瘦、金屬圓框眼鏡、韓式劉海、深藍西裝外套
+    { g:'m', skin:0xe8b088, hair:0x1d1712, style:'koreanFringe', top:0x27355e, accent:0xf3ead8,
       bottom:0x3a3f4a, shoes:0x6b4226, shoe:'dress', outfit:'pants', pattern:'jacket',
-      sleeve:'long', acc:['glasses','lanyard'], glass:0x22242c, h:1.04, w:1.05 },
-    // Richard: buzz cut + beard, terracotta hoodie, jeans
-    { g:'m', skin:0xd99a6c, hair:0x2b1d14, style:'buzz', top:0xb45a32, accent:0xf6d9b8,
+      sleeve:'long', acc:['glasses','lanyard'], glass:0xc9a86a, glassType:'roundMetal',
+      h:1.10, w:0.88, xmas:1 },
+    // Kevin 總經理（謝幕站最中央）：壯碩精瘦、半框眼鏡（上黑框下沒框）、斜瀏海、背心紅領帶
+    { g:'m', skin:0xc9854f, hair:0x14100c, style:'diagFringe', top:0xf3ead8, accent:0x333845,
+      bottom:0x26262e, shoes:0x1d1d24, shoe:'dress', outfit:'pants', pattern:'vest',
+      sleeve:'long', acc:['glasses','tieRed','lanyard'], glass:0x14161c, glassType:'halfRim',
+      h:1.07, w:1.22, xmas:1 },
+    // Richard：瘦瘦乾乾、沒戴眼鏡、自然捲短髮、陶土紅帽T
+    { g:'m', skin:0xecc39e, hair:0x2b1d14, style:'curlyShort', top:0xb45a32, accent:0xf6d9b8,
       bottom:0x2e3d55, shoes:0xf0ead8, shoe:'sneaker', outfit:'jeans', pattern:'hoodie',
-      sleeve:'long', acc:['beard','watch'], h:1.02, w:1.12, pop:true },
-    // Kai: spiky hair, teal polo, khakis, crossbody bag
+      sleeve:'long', acc:['watch'], h:1.02, w:0.80, xmas:2 },
+    // Eric 裝修部經理：門面高高、自然健康小麥色（不要太黑）、韓系男清爽感、韓式中分微捲露額、沒戴眼鏡、橄欖綠外套
+    { g:'m', skin:0xdda06f, hair:0x241a12, style:'koreanWave', top:0x5d6b3a, accent:0xf3ead8,
+      bottom:0x6b4a33, shoes:0x8a5a33, shoe:'sneaker', outfit:'pants', pattern:'jacket',
+      sleeve:'long', acc:['watch'], h:1.09, w:1.04, xmas:0 },
+    // Ace：知識理工男、黑框方眼鏡、濕髮劉海（一束一束）、芥末條紋毛衣
+    { g:'m', skin:0xf6d3ae, hair:0x161a22, style:'wetFringe', top:0xe0a83c, accent:0x7a4a1d,
+      bottom:0x2c3a5e, shoes:0x8a5a33, shoe:'dress', outfit:'pants', pattern:'stripe',
+      sleeve:'long', acc:['glasses','watch'], glass:0x14161c, glassType:'square',
+      h:0.99, w:0.96, pop:true, xmas:1 },
+    // LiLi：矮矮普通可愛、中分沒劉海、高層次長髮、湖水綠針織外套
+    { g:'f', skin:0xf6d3ae, hair:0x33231a, style:'layered', top:0x2e7d74, accent:0xf3ead8,
+      bottom:0x2c3a5e, shoes:0x27355e, shoe:'flat', outfit:'skirt', pattern:'cardigan',
+      sleeve:'long', acc:['hairBow','lanyard'], h:0.91, w:0.92, pop:true, xmas:3 },
+    // Alvin：壯碩黑衣、沒戴眼鏡、斜瀏海、全黑短袖上衣
+    { g:'m', skin:0xd99a6c, hair:0x1d1712, style:'diagFringe', top:0x17191f, accent:0x2c2f38,
+      bottom:0x1e2129, shoes:0xf7f3e8, shoe:'sneaker', outfit:'jeans', pattern:'plain',
+      sleeve:'short', acc:['watch'], h:1.02, w:1.28, xmas:0 },
+    // Barry：光頭、透明框眼鏡、墨綠格紋毛衣
+    { g:'m', skin:0xf2c49b, hair:0x3a2c22, style:'bald', top:0x2e6b4f, accent:0xffd166,
+      bottom:0x2c3a5e, shoes:0xf7f3e8, shoe:'sneaker', outfit:'pants', pattern:'plaid',
+      sleeve:'long', acc:['glasses','watch','lanyard'], glass:0xcfe0ea, glassType:'clear',
+      h:1.01, w:1.02, xmas:1 },
+    // Andrew：黑框眼鏡文靜男、中分瀏海、酒紅條紋襯衫
+    { g:'m', skin:0xe8b088, hair:0x1f1a17, style:'centerPart', top:0x7d2e3e, accent:0xf3d9c8,
+      bottom:0x26262e, shoes:0x2a2a33, shoe:'dress', outfit:'pants', pattern:'stripe',
+      sleeve:'long', acc:['tie','glasses'], glass:0x14161c, glassType:'square',
+      h:1.02, w:0.94, xmas:2 },
+    // Queenie：茶金色頭髮、氣質低馬尾、沒戴眼鏡、梅紫洋裝
+    { g:'f', skin:0xf6d3ae, hair:0xb57e42, style:'lowPonytail', top:0x6e2e52, accent:0xf2c46b,
+      bottom:0x6e2e52, shoes:0x4a1e38, shoe:'heel', outfit:'dress', pattern:'plain',
+      sleeve:'puff', acc:['earrings','necklace','bracelet'], h:1.02, w:0.94, xmas:3 },
+    // Kai：刺蝟頭、沒戴眼鏡、青綠 polo
     { g:'m', skin:0xf2c49b, hair:0x17130f, style:'spiky', top:0x1f7a72, accent:0xf2b04a,
       bottom:0xc9b083, shoes:0xf7f3e8, shoe:'sneaker', outfit:'pants', pattern:'polo',
-      sleeve:'short', acc:['crossbody'], h:1.00, w:0.98 },
-    // Hunter: burly build, thick black glasses, black polo, dark jeans
-    { g:'m', skin:0xe0a878, hair:0x1a140f, style:'buzz', top:0x23262e, accent:0xffd166,
-      bottom:0x2c3444, shoes:0xf0ead8, shoe:'sneaker', outfit:'jeans', pattern:'polo',
-      sleeve:'short', acc:['glasses','watch','lanyard'], glass:0x14161c, h:1.05, w:1.28 },
-    // Ace: curly brown hair, mustard striped sweater, tortoiseshell glasses
-    { g:'m', skin:0xf6d3ae, hair:0x5a3a22, style:'curly', top:0xe0a83c, accent:0x7a4a1d,
-      bottom:0x2c3a5e, shoes:0x8a5a33, shoe:'dress', outfit:'pants', pattern:'stripe',
-      sleeve:'long', acc:['glasses','watch'], glass:0x7a4a2a, h:0.99, w:1.0, pop:true },
-    // Xuan: long wavy chestnut hair, terracotta dress, pearls
-    { g:'f', skin:0xf6d3ae, hair:0x6b3a24, style:'longWavy', top:0xb45a32, accent:0xf6d9b8,
-      bottom:0xb45a32, shoes:0xe8c39a, shoe:'heel', outfit:'dress', pattern:'plain',
-      sleeve:'puff', acc:['earrings','necklace'], h:1.0, w:0.94 },
-    // XinYi: high ponytail, coral blouse with bow, white skirt
-    { g:'f', skin:0xf2c49b, hair:0x1d1712, style:'ponytail', top:0xf08a7a, accent:0xc94f4f,
+      sleeve:'short', acc:['crossbody'], h:1.00, w:0.98, pop:true, xmas:1 },
+    // Xin-Yi：手臂刺青、圓框眼鏡、低髮尾黑髮、珊瑚色上衣（泡泡袖露出刺青）
+    { g:'f', skin:0xf2c49b, hair:0x1a1512, style:'lowPonytail', top:0xf08a7a, accent:0xc94f4f,
       bottom:0xf6efe2, shoes:0xc94f4f, shoe:'flat', outfit:'skirt', pattern:'plain',
-      sleeve:'puff', acc:['blouseBow','earrings'], h:0.98, w:0.92, pop:true },
-    // LiLi: long straight hair, lake-green cardigan, navy skirt, hair bow
-    { g:'f', skin:0xf6d3ae, hair:0x33231a, style:'longStraight', top:0x2e7d74, accent:0xf3ead8,
-      bottom:0x2c3a5e, shoes:0x27355e, shoe:'flat', outfit:'skirt', pattern:'cardigan',
-      sleeve:'long', acc:['hairBow','lanyard'], h:1.01, w:0.94 },
-    // Zi-Xuan: twin braids with purple bows, purple top, denim skirt
-    { g:'f', skin:0xf2c49b, hair:0x241a20, style:'braids', top:0x8e5ea2, accent:0xd9b8e8,
-      bottom:0x4a6fb5, shoes:0xf7f3e8, shoe:'sneaker', outfit:'skirt', pattern:'stripe',
-      sleeve:'short', acc:['earrings'], h:0.97, w:0.92, pop:true },
-    // Ryan: black bob + headband, sage blouse, cream trousers, round glasses
-    { g:'f', skin:0xe8b088, hair:0x1a1e2e, style:'bob', top:0x8fae94, accent:0xf3ead8,
-      bottom:0xe9dfc9, shoes:0x6b4a2f, shoe:'flat', outfit:'pants', pattern:'plain',
-      sleeve:'long', acc:['headband','glasses','necklace'], glass:0x8a6d3b, h:1.0, w:0.95 },
-    // Andrew: wavy hair, burgundy striped shirt, tie
-    { g:'m', skin:0xe8b088, hair:0x2b211c, style:'wavy', top:0x7d2e3e, accent:0xf3d9c8,
-      bottom:0x26262e, shoes:0x2a2a33, shoe:'dress', outfit:'pants', pattern:'stripe',
-      sleeve:'long', acc:['tie','glasses'], glass:0x22242c, h:1.03, w:1.02 },
-    // Alvin: navy cap, sky-blue striped tee, jeans, crossbody bag
-    { g:'m', skin:0xd99a6c, hair:0x1d1712, style:'cap', top:0x5b9bd5, accent:0x27355e,
-      bottom:0x33507a, shoes:0xf7f3e8, shoe:'sneaker', outfit:'jeans', pattern:'stripe',
-      sleeve:'short', acc:['crossbody','watch'], h:1.01, w:1.04, pop:true },
-    // Seal: undercut, slate-blue sweater, grey scarf, round glasses
-    { g:'m', skin:0xf2c49b, hair:0x3a2c22, style:'undercut', top:0x4a6b8a, accent:0xdfe8f2,
+      sleeve:'puff', acc:['glasses','tattoo','earrings'], glass:0x22242c, glassType:'round',
+      h:0.98, w:0.92, pop:true, xmas:0 },
+    // Ryan：設計師打扮、沒戴眼鏡、喜歡戴帽子（貝雷帽）、藍色線條襯衫
+    { g:'f', skin:0xe8b088, hair:0x2b211c, style:'designerHat', top:0xf4f7fb, accent:0x2e6fb7,
+      bottom:0xe9dfc9, shoes:0x6b4a2f, shoe:'flat', outfit:'pants', pattern:'vstripe',
+      sleeve:'long', acc:['necklace'], h:1.01, w:0.94, xmas:'none' },
+    // Xuan：茶黑色妹妹頭直髮（齊瀏海）、瘦瘦、陶土紅洋裝
+    { g:'f', skin:0xf6d3ae, hair:0x35241e, style:'bobFringe', top:0xb45a32, accent:0xf6d9b8,
+      bottom:0xb45a32, shoes:0xe8c39a, shoe:'heel', outfit:'dress', pattern:'plain',
+      sleeve:'puff', acc:['earrings','necklace'], h:0.99, w:0.84, xmas:3 },
+    // Seal：沒戴眼鏡、頭髮短短、藍灰毛衣
+    { g:'m', skin:0xf2c49b, hair:0x2e241c, style:'shortCrop', top:0x4a6b8a, accent:0xdfe8f2,
       bottom:0x5a5e6a, shoes:0xf0ead8, shoe:'sneaker', outfit:'pants', pattern:'stripe',
-      sleeve:'long', acc:['scarf','glasses'], glass:0x3a3f4a, h:1.0, w:0.99 },
-    // Queenie: elegant bun, plum dress, gold jewellery
-    { g:'f', skin:0xf6d3ae, hair:0x7a3b2e, style:'bun', top:0x6e2e52, accent:0xf2c46b,
-      bottom:0x6e2e52, shoes:0x4a1e38, shoe:'heel', outfit:'dress', pattern:'plain',
-      sleeve:'puff', acc:['earrings','necklace','bracelet'], h:1.02, w:0.96 },
-    // Eric: side-part + beard, olive jacket over white tee
-    { g:'m', skin:0xe8b088, hair:0x4a3226, style:'sidepart2', top:0x5d6b3a, accent:0xf3ead8,
-      bottom:0x6b4a33, shoes:0x8a5a33, shoe:'sneaker', outfit:'pants', pattern:'jacket',
-      sleeve:'long', acc:['beard','watch'], h:1.03, w:1.06 },
-    // Kevin: tight curls, charcoal vest, white shirt, red tie (tallest)
-    { g:'m', skin:0xc9854f, hair:0x14100c, style:'curly2', top:0xf3ead8, accent:0x333845,
-      bottom:0x26262e, shoes:0x1d1d24, shoe:'dress', outfit:'pants', pattern:'vest',
-      sleeve:'long', acc:['tieRed','lanyard'], h:1.07, w:1.03 },
-    // Barry（鍇偉）: short wavy hair, forest-green plaid sweater, navy pants
-    { g:'m', skin:0xf2c49b, hair:0x241a12, style:'wavy', top:0x2e6b4f, accent:0xffd166,
-      bottom:0x2c3a5e, shoes:0xf7f3e8, shoe:'sneaker', outfit:'pants', pattern:'plaid',
-      sleeve:'long', acc:['watch','lanyard'], h:1.02, w:1.0, pop:true },
-    // 小7（行政妹妹）: half-up hair with a little flower, rose-pink dotted
-    // blouse, navy skirt, staff lanyard badge
-    { g:'f', skin:0xf6d3ae, hair:0x4a2c1e, style:'halfUp', top:0xf0a3b8, accent:0xfff3e2,
+      sleeve:'long', acc:['watch'], h:1.00, w:0.96, xmas:2 },
+    // Zi-Xuan：玫瑰金短髮、沒劉海、紫色上衣牛仔裙
+    { g:'f', skin:0xf2c49b, hair:0xc25e52, style:'roseShort', top:0x8e5ea2, accent:0xd9b8e8,
+      bottom:0x4a6fb5, shoes:0xf7f3e8, shoe:'sneaker', outfit:'skirt', pattern:'stripe',
+      sleeve:'short', acc:['earrings'], h:0.97, w:0.90, pop:true, xmas:1 },
+    // 小7 行政妹妹（最外側）：短黑髮、矮矮、粉色點點上衣＋識別證
+    { g:'f', skin:0xf6d3ae, hair:0x17130f, style:'shortBlackBob', top:0xf0a3b8, accent:0xfff3e2,
       bottom:0x35406e, shoes:0xc95a6b, shoe:'flat', outfit:'skirt', pattern:'dots',
-      sleeve:'puff', acc:['flower','earrings','lanyard'], h:0.96, w:0.9 }
+      sleeve:'puff', acc:['flower','earrings','lanyard'], h:0.90, w:0.88, xmas:0 }
   ];
 
   /* ---- small geometry helpers (rounded chibi shapes) ---- */
@@ -6411,9 +6437,10 @@ three/build/three.module.js:
       sideStrands(0.12, 0.36, 0.16, 0.1);
     } else if (style === 'spiky') {
       shell(0.4, 0.42, 0.07, 1.02, 0.9, 1.02);
-      [[-0.24, 0.72, 0.05, 0.5], [-0.12, 0.8, -0.08, 0.25], [0, 0.84, 0.02, 0],
-       [0.13, 0.8, -0.06, -0.25], [0.25, 0.71, 0.06, -0.5], [0, 0.76, 0.22, 0.1]
-      ].forEach(function (s) { cone(headG, 0.115, 0.36, hair, s[0], s[1], s[2], -0.18, s[3]); });
+      [[-0.25, 0.74, 0.05, 0.55], [-0.13, 0.84, -0.09, 0.28], [0, 0.89, 0.02, 0],
+       [0.14, 0.84, -0.07, -0.28], [0.26, 0.73, 0.06, -0.55], [0, 0.80, 0.23, 0.1],
+       [-0.18, 0.78, 0.18, 0.35], [0.19, 0.78, 0.18, -0.35]
+      ].forEach(function (s) { cone(headG, 0.12, 0.46, hair, s[0], s[1], s[2], -0.18, s[3]); });
     } else if (style === 'curly' || style === 'curly2') {
       shell(0.4, 0.42, 0.08, 1.03, 0.92, 1.03);
       var cr = style === 'curly2' ? 0.125 : 0.155;
@@ -6500,9 +6527,123 @@ three/build/three.module.js:
       sph(headG, 0.15, hair, 0, 0.8, 0.14);
       var halfTail = cap(headG, 0.11, 0.3, hair, 0, 0.55, 0.36, 0.9, 1, 0.75);
       halfTail.rotation.x = 0.3;
+    } else if (style === 'wetFringe') {
+      // Ace 濕髮劉海：一束一束分開垂在額前，髮色偏藍黑
+      shell(0.405, 0.44, 0.07, 1.03, 0.94, 1.03);
+      [-0.27, -0.18, -0.09, 0, 0.09, 0.18, 0.27].forEach(function (fx, i) {
+        var strand = cap(headG, 0.042, 0.10 + (i % 3) * 0.045, hair,
+          fx, 0.57 - (i % 2) * 0.015, -0.325, 0.9, 1, 0.7);
+        strand.rotation.z = fx * 0.55; strand.rotation.x = 0.12;
+      });
+      sideStrands(0.12, 0.34, 0.14, 0.095);
+    } else if (style === 'koreanWave') {
+      // Eric 韓系男：中分微捲露額、清爽蓬鬆，兩側收乾淨
+      shell(0.405, 0.43, 0.08, 1.03, 0.95, 1.03);
+      [-1, 1].forEach(function (side) {
+        var wavePanel = sph(headG, 0.27, hair, side * 0.19, 0.62, -0.22, 0.82, 0.50, 0.62);
+        wavePanel.rotation.z = side * -0.34;
+        var waveCurl = sph(headG, 0.15, hair, side * 0.28, 0.52, -0.27, 0.9, 0.62, 0.65);
+        waveCurl.rotation.z = side * 0.28;
+      });
+      sph(headG, 0.17, hair, 0, 0.72, -0.16, 1.15, 0.55, 0.8);
+      sideStrands(0.14, 0.32, 0.10, 0.095);
+    } else if (style === 'koreanFringe') {
+      // Allen 韓式劉海：柔順逗號瀏海蓋住額頭、兩側包住耳朵上緣
+      shell(0.405, 0.43, 0.07, 1.03, 0.94, 1.03);
+      var comma = sph(headG, 0.335, hair, -0.07, 0.585, -0.265, 1.12, 0.44, 0.55);
+      comma.rotation.z = -0.20;
+      var comma2 = sph(headG, 0.24, hair, 0.20, 0.545, -0.285, 0.95, 0.42, 0.52);
+      comma2.rotation.z = 0.30;
+      sideStrands(0.20, 0.30, 0.08, 0.10);
+    } else if (style === 'diagFringe') {
+      // Kevin／Alvin 斜瀏海：一大片斜掃過額頭
+      shell(0.405, 0.43, 0.07, 1.03, 0.94, 1.03);
+      var diag = sph(headG, 0.34, hair, -0.10, 0.615, -0.24, 1.24, 0.40, 0.58);
+      diag.rotation.z = -0.40;
+      var diagSide = cap(headG, 0.10, 0.22, hair, -0.365, 0.30, 0.02, 0.9, 1, 0.9);
+      diagSide.rotation.z = 0.08;
+      sideStrands(0.10, 0.36, 0.16, 0.095);
+    } else if (style === 'centerPart') {
+      // Andrew 中分：左右兩片往旁分開，額頭中央露出來
+      shell(0.405, 0.43, 0.08, 1.03, 0.95, 1.03);
+      [-1, 1].forEach(function (side) {
+        var panel = sph(headG, 0.29, hair, side * 0.20, 0.60, -0.23, 0.80, 0.52, 0.62);
+        panel.rotation.z = side * -0.28;
+      });
+      sideStrands(0.28, 0.24, 0.02, 0.105);
+    } else if (style === 'bald') {
+      // Barry 光頭：不戴假髮殼，只留頭皮反光；聖誕耳罩＋冬青環不遮頭頂
+      sph(headG, 0.30, 0xf9dcbc, -0.10, 0.56, -0.06, 0.92, 0.48, 0.92);
+    } else if (style === 'curlyShort') {
+      // Richard 自然捲短髮：小捲貼頭、兩側收短
+      shell(0.395, 0.44, 0.07, 1.01, 0.90, 1.01);
+      [[-0.24, 0.60, -0.12], [-0.12, 0.70, -0.17], [0.02, 0.73, -0.12], [0.16, 0.69, -0.16],
+       [0.26, 0.59, -0.10], [-0.18, 0.68, 0.13], [0.05, 0.74, 0.15], [0.22, 0.66, 0.13],
+       [-0.32, 0.47, 0.06], [0.33, 0.47, 0.06]
+      ].forEach(function (c) { sph(headG, 0.108, hair, c[0], c[1], c[2]); });
+    } else if (style === 'layered') {
+      // LiLi 中分沒劉海＋高層次：背後三層階梯髮尾、兩側長短不一
+      shell(0.41, 0.43, 0.08, 1.04, 0.96, 1.04);
+      [-1, 1].forEach(function (side) {
+        var lpanel = sph(headG, 0.29, hair, side * 0.20, 0.60, -0.23, 0.80, 0.52, 0.62);
+        lpanel.rotation.z = side * -0.28;
+        cap(headG, 0.105, 0.42, hair, side * 0.37, 0.04, -0.06, 0.9, 1, 0.9);
+        cap(headG, 0.09, 0.26, hair, side * 0.385, 0.16, 0.14, 0.9, 1, 0.9);
+      });
+      backPanel(0.30, 0.14, 1.04);
+      cap(headG, 0.32, 0.26, hair, 0, -0.14, 0.31, 0.92, 1, 0.42);
+      cap(headG, 0.27, 0.20, hair, 0, -0.36, 0.30, 0.76, 1, 0.40);
+    } else if (style === 'lowPonytail') {
+      // Queenie 茶金低馬尾／Xin-Yi 黑髮低髮尾：髮束在後頸低處
+      shell(0.41, 0.44, 0.08, 1.04, 0.96, 1.04);
+      [-1, 1].forEach(function (side) {
+        var ppanel = sph(headG, 0.28, hair, side * 0.20, 0.61, -0.22, 0.80, 0.50, 0.60);
+        ppanel.rotation.z = side * -0.26;
+      });
+      sideStrands(0.20, 0.24, -0.02, 0.09);
+      sph(headG, 0.155, hair, 0, 0.16, 0.38);
+      var lowTail = cap(headG, 0.14, 0.60, hair, 0, -0.24, 0.46, 0.95, 1, 0.80);
+      lowTail.rotation.x = 0.16;
+      tiny(headG, 0.085, accent, 0, 0.17, 0.42, 1.2, 0.8, 1.0);
+    } else if (style === 'designerHat') {
+      // Ryan 設計師打扮：斜戴貝雷帽＋帽下齊肩髮（不戴聖誕帽）
+      sph(headG, 0.42, hair, 0, 0.34, 0.12, 1.05, 1.00, 1.00);
+      sideStrands(0.34, 0.06, -0.03, 0.12);
+      backPanel(0.36, 0.02, 1.0);
+      var beretBand = cyl(headG, 0.40, 0.42, 0.10, 0x8a5a33, 0.03, 0.615, 0.02);
+      beretBand.rotation.z = -0.16; beretBand.scale.set(1, 1, 0.98);
+      var beret = sph(headG, 0.40, 0xb07a45, 0.08, 0.72, 0.02, 1.14, 0.36, 1.14);
+      beret.rotation.z = -0.16;
+      tiny(headG, 0.055, 0x8a5a33, 0.16, 0.865, 0.02, 1, 0.8, 1);
+    } else if (style === 'shortCrop') {
+      // Seal 頭髮短短：貼頭短髮、髮際線高
+      shell(0.39, 0.48, 0.06, 1.0, 0.82, 1.0);
+      sph(headG, 0.32, hair, 0, 0.66, -0.23, 1.05, 0.32, 0.50);
+      sideStrands(0.06, 0.40, 0.16, 0.09);
+    } else if (style === 'bobFringe') {
+      // Xuan 妹妹頭：齊瀏海＋兩側直髮包到下巴、茶黑色
+      sph(headG, 0.435, hair, 0, 0.30, 0.13, 1.07, 1.08, 1.03);
+      sph(headG, 0.335, hair, 0, 0.575, -0.28, 1.08, 0.47, 0.50);
+      sideStrands(0.38, 0.02, -0.03, 0.135);
+      backPanel(0.34, 0.02, 1.04);
+    } else if (style === 'roseShort') {
+      // Zi-Xuan 玫瑰金短髮沒劉海：側分、髮尾到下巴、額頭露出來
+      shell(0.415, 0.42, 0.09, 1.05, 0.98, 1.04);
+      var rosePanel = sph(headG, 0.30, hair, -0.14, 0.63, -0.20, 1.05, 0.45, 0.58);
+      rosePanel.rotation.z = -0.22;
+      sideStrands(0.26, 0.12, -0.02, 0.11);
+      backPanel(0.26, 0.10, 1.0);
+    } else if (style === 'shortBlackBob') {
+      // 小7 短黑髮：齊瀏海短鮑伯
+      sph(headG, 0.43, hair, 0, 0.36, 0.12, 1.05, 0.98, 1.02);
+      fringe(0.60, -0.27, 0);
+      sideStrands(0.24, 0.10, -0.03, 0.12);
+      backPanel(0.28, 0.08, 1.0);
     }
   }
 
+  var clearLensMat = new THREE.MeshBasicMaterial({
+    color: 0xdff2ff, transparent: true, opacity: 0.20, depthWrite: false });
   /* ---- face (named colleagues only) + hair accessories ---- */
   function buildFace(headG, look) {
     var female = look.g === 'f';
@@ -6537,13 +6678,47 @@ three/build/three.module.js:
       tiny(headG, 0.07, look.hair, 0, 0.185, -0.36, 1.9, 0.42, 0.5);
     }
     if (has(look, 'glasses')) {
+      // 框型照人分：Allen 金屬細圓框、Xin-Yi 黑圓框、Ace／Andrew 黑方框、
+      // Hunter 長方形框、Barry 透明框（淡冰藍框＋透光鏡片）、
+      // Kevin 半框（只有上黑框、下緣沒框）
       var gc = look.glass || 0x22242c;
+      var gt = look.glassType || 'round';
       [-1, 1].forEach(function (side) {
-        tor(headG, 0.115, 0.02, gc, side * 0.15, 0.35, -0.38, 0, 0, 0);
-        var temple = box(0.03, 0.03, 0.34, gc, side * 0.31, 0.42, -0.2, headG);
+        var cx = side * 0.15;
+        if (gt === 'roundMetal' || gt === 'round') {
+          tor(headG, 0.118, gt === 'roundMetal' ? 0.015 : 0.024, gc, cx, 0.35, -0.385, 0, 0, 0);
+        } else if (gt === 'halfRim') {
+          var browBar = box(0.29, 0.062, 0.05, gc, cx, 0.468, -0.385, headG);
+          browBar.castShadow = false;
+          [-1, 1].forEach(function (edge) {
+            var post = box(0.04, 0.13, 0.045, gc, cx + edge * 0.132, 0.405, -0.385, headG);
+            post.castShadow = false;
+          });
+        } else {
+          var gw = gt === 'rect' ? 0.285 : 0.26;
+          var gh = gt === 'rect' ? 0.19 : 0.235;
+          var th = gt === 'clear' ? 0.044 : 0.04;
+          [0.35 + gh / 2, 0.35 - gh / 2].forEach(function (fy) {
+            var rail = box(gw, th, 0.045, gc, cx, fy, -0.385, headG);
+            rail.castShadow = false;
+          });
+          [-1, 1].forEach(function (edge) {
+            var post2 = box(th, gh, 0.045, gc, cx + edge * gw / 2, 0.35, -0.385, headG);
+            post2.castShadow = false;
+          });
+          if (gt === 'clear') {
+            var lens = new THREE.Mesh(
+              new THREE.SphereGeometry(0.11, 10, 7), clearLensMat);
+            lens.position.set(cx, 0.35, -0.38);
+            lens.scale.set(1.08, 0.98, 0.18);
+            headG.add(lens);
+          }
+        }
+        var temple = box(0.03, 0.03, 0.34, gc, side * 0.315, 0.43, -0.2, headG);
         temple.castShadow = false;
       });
-      var bridge = box(0.09, 0.03, 0.03, gc, 0, 0.39, -0.39, headG);
+      var bridge = box(0.10, gt === 'halfRim' ? 0.055 : 0.03, 0.04, gc,
+        0, gt === 'halfRim' ? 0.468 : 0.40, -0.39, headG);
       bridge.castShadow = false;
     }
     buildHairAcc(headG, look);
@@ -6637,6 +6812,19 @@ three/build/three.module.js:
         var vf = box(0.07, 0.92, 0.03, look.accent, dx, 0.52, -0.26 + Math.abs(dx) * 0.14, upper);
         var vb = box(0.07, 0.92, 0.03, look.accent, dx, 0.52, 0.26 - Math.abs(dx) * 0.14, upper);
         vf.castShadow = vb.castShadow = false;
+      });
+    } else if (look.pattern === 'vstripe') {
+      // Ryan 藍色線條襯衫：白底藍直條紋＋門襟鈕扣
+      [-0.30, -0.18, -0.06, 0.06, 0.18, 0.30].forEach(function (dx) {
+        var sf2 = box(0.036, 0.95, 0.03, look.accent, dx, 0.52,
+          -0.262 + Math.abs(dx) * 0.16, upper);
+        var sb2 = box(0.036, 0.95, 0.03, look.accent, dx, 0.52,
+          0.262 - Math.abs(dx) * 0.16, upper);
+        sf2.castShadow = sb2.castShadow = false;
+      });
+      tor(upper, 0.24, 0.05, look.accent, 0, 1.07, 0, Math.PI / 2.25, 0, 0, 1, 0.75, 1);
+      [0.92, 0.72, 0.52, 0.32].forEach(function (by) {
+        tiny(upper, 0.028, look.accent, 0, by, -0.285);
       });
     } else if (look.pattern === 'suspenders') {
       [-0.19, 0.19].forEach(function (dx) {
@@ -6821,9 +7009,11 @@ three/build/three.module.js:
      圍巾耳罩貼著頭和脖子、不往上長，不會擋住後面的大螢幕。
      每人再加一條圍巾，圍巾尾巴垂在背後，從觀眾席後方看也一清二楚。
      在 mergeStatic 之前加入，會跟身體一起合併，不增加 draw call。 */
-  function buildXmasPerson(upper, headG, idx) {
+  function buildXmasPerson(upper, headG, idx, look) {
     var RED = 0xc1272d, GREEN = 0x1b6b3a, CREAM = 0xfff6ea, GOLD = 0xf2c46b;
-    var kind = idx % 4;
+    // 裝飾照人挑：光頭／刺蝟頭／韓式與濕髮劉海／玫瑰金短髮戴平貼耳罩，
+    // 髮型露得出來；Ryan 自己戴貝雷帽，只加圍巾（kind 'none'）
+    var kind = look && look.xmas != null ? look.xmas : idx % 4;
     if (kind === 0 || kind === 3) {
       // 聖誕帽（紅）／精靈帽（綠，鈴鐺球球），歪一邊戴
       var hatColor = kind === 0 ? RED : GREEN;
@@ -6858,7 +7048,7 @@ three/build/three.module.js:
       tor(upper, 0.315, 0.05, CREAM, 0, 0.97, 0.02, Math.PI / 2, 0, 0, 1.12, 0.82, 1);
       sph(upper, 0.135, RED, 0, 1.00, -0.35, 1.25, 0.82, 0.7);
       tiny(upper, 0.065, GOLD, 0, 0.88, -0.38);
-    } else {
+    } else if (kind === 2) {
       // 聖誕樹帽：綠錐 + 彩球 + 金星星（跟其他帽子一樣縮小約四分之一）
       cyl(headG, 0.245, 0.26, 0.09, RED, 0, 0.64, 0.03);
       cone(headG, 0.23, 0.55, GREEN, 0, 0.935, 0.03);
@@ -6947,7 +7137,7 @@ three/build/three.module.js:
     sph(headG, 0.37, look.skin, 0, 0.3, 0, female ? 0.96 : 1.0, 1.02, 0.98);
     buildHair(headG, look);
     buildFace(headG, look); // 留下來的都是同仁，都有臉
-    buildXmasPerson(upper, headG, people.length);
+    buildXmasPerson(upper, headG, people.length, look);
 
     // arms pivoted at shoulders; sleeve length follows the outfit
     var arms = [];
@@ -6972,6 +7162,15 @@ three/build/three.module.js:
       }
       if (side > 0 && has(look, 'bracelet')) {
         tor(sh, 0.145, 0.03, 0xf2c46b, side * 0.04, -0.76, 0, Math.PI / 2, 0, 0);
+      }
+      if (side > 0 && has(look, 'tattoo')) {
+        // Xin-Yi 右手臂刺青：深靛圖騰帶兩圈＋小圖案，泡泡袖露出手臂看得到
+        tor(sh, 0.132, 0.030, 0x2e2a4a, side * 0.04, -0.47, 0, Math.PI / 2, 0, 0);
+        tor(sh, 0.130, 0.020, 0x2e2a4a, side * 0.04, -0.60, 0, Math.PI / 2, 0, 0);
+        [[0.105, -0.40, -0.06], [0.125, -0.535, -0.03], [0.10, -0.68, -0.07],
+         [0.04, -0.44, -0.12], [0.05, -0.65, -0.115]].forEach(function (tp) {
+          tiny(sh, 0.046, 0x3a3560, side * 0.04 + tp[0], tp[1], tp[2], 0.7, 1.2, 0.55);
+        });
       }
       sh.rotation.x = -0.35; sh.rotation.z = side * 0.14;
       arms.push(sh);
@@ -6999,27 +7198,29 @@ three/build/three.module.js:
     return person;
   }
 
-  // 18 位同仁分五排坐（4/3/3/4/4，由大螢幕往鏡頭數），
-  // 座位順序同 NAMED_LOOKS／LOOK_WHO（Hunter 坐第一排右端）。
-  // 左右兩側坐、中間留一條窄走道不擋大螢幕，正中間不坐單人：
-  // 內側座位收到 ±1.85～1.95（椅緣間走道約 2.6，比原本約 4.4 窄四成），
-  // 同側間距 2.75～2.8，椅寬 1.15 不會互相重疊；
-  // 四人排左右各兩位；三人排左右交錯（左一右二、左二右一），
-  // 全場左九右九，前後排也不正對著擋頭。
+  // 座位區恢復自然混坐（不照職稱階層）：18 位分五排（4/4/3/4/3，
+  // 由大螢幕往鏡頭數），左右各 9 位平衡、正中央不坐單人（沒有 x=0
+  // 的座位），經理與業務、行政交錯坐在各排，Hunter 也在座位區裡。
+  // 中央階層排列（Kevin 最中央往外排）只用在感謝名單上台那一幕。
+  // 後排座位左右交錯錯開，前後排不正對著擋頭；椅寬 1.15，間距不重疊。
   var SEAT_ROWS = [
-    [-4.75, -1.95, 1.95, 4.75],
-    [-3.25, 1.85, 4.6],
-    [-4.6, -1.85, 3.25],
-    [-4.75, -1.95, 1.95, 4.75],
-    [-4.75, -1.95, 1.95, 4.75]
+    [-4.9, -1.65, 1.65, 4.9],
+    [-4.55, -1.5, 1.5, 4.55],
+    [-4.7, -1.6, 3.2],
+    [-4.9, -1.65, 1.65, 4.9],
+    [-3.2, 1.6, 4.7]
   ];
+  // 座位順序（NAMED_LOOKS 的索引，逐排左到右）：
+  // Ace、LiLi、Queenie、Kai／Andrew、Xin-Yi、Alvin、Xuan／
+  // Barry、Ryan、Seal／Hunter、Zi-Xuan、Allen、Richard／Eric、Kevin、小7
+  var SEAT_ORDER = [5, 6, 10, 11, 9, 12, 7, 14, 8, 13, 15, 0, 16, 1, 3, 4, 2, 17];
   var seatIdx = 0;
   SEAT_ROWS.forEach(function (xs, ri) {
     var r = ROWS[ri];
     for (var i = 0; i < xs.length; i++) {
       var x = xs[i] + (Math.random() - 0.5) * 0.18;
       makePerson(x, r.y, r.z + (Math.random() - 0.5) * 0.18, ri,
-        NAMED_LOOKS[seatIdx++]);
+        NAMED_LOOKS[SEAT_ORDER[seatIdx++]]);
     }
   });
 
@@ -7065,14 +7266,14 @@ three/build/three.module.js:
       intro: '行政妹妹，辦公室的萬能小幫手：文件、合約、大小事交給她，通通幫你整理得妥妥的，大家就能安心往前衝。' }
   ];
   var namedOrder = people.slice(); // 全部 18 位都是有名片的同仁
-  // 座位順序（同 NAMED_LOOKS）對應的人名：外觀跟名片照名字配對，
+  // 座位順序（同 SEAT_ORDER）對應的人名：外觀跟名片照名字配對，
   // PEOPLE_INFO 本身維持字母順序給名字板／感謝名單用。
   var LOOK_WHO = [
-    'Allen 周先生', 'Richard 張先生', 'Kai 施先生', 'Hunter 豐哥',
-    'Ace 蕭先生', 'Xuan 陶小姐', 'Xin-Yi 林小姐',
-    'LiLi 黃小姐', 'Zi-Xuan 黃小姐', 'Ryan 林小姐',
-    'Andrew 陳先生', 'Alvin 洪先生', 'Seal 林先生', 'Queenie 郭小姐',
-    'Eric 方先生', 'Kevin 方先生', 'Barry 周先生', '小7'
+    'Ace 蕭先生', 'LiLi 黃小姐', 'Queenie 郭小姐', 'Kai 施先生',
+    'Andrew 陳先生', 'Xin-Yi 林小姐', 'Alvin 洪先生', 'Xuan 陶小姐',
+    'Barry 周先生', 'Ryan 林小姐', 'Seal 林先生',
+    'Hunter 豐哥', 'Zi-Xuan 黃小姐', 'Allen 周先生', 'Richard 張先生',
+    'Eric 方先生', 'Kevin 方先生', '小7'
   ];
   var hitProxies = [];
   namedOrder.forEach(function (p, i) {
@@ -7443,15 +7644,30 @@ three/build/three.module.js:
      18 位同仁排成一整排微弧形（兩端微微向前、各自轉向鏡頭），
      間距拉寬、沒有前後排互相遮擋，每張臉都看得到、也好點。
      謝幕鏡頭同步拉遠（見 resize 的 FINALE_CAM）全員入鏡。 */
+  // 中央階層排列只套用在感謝名單上台謝幕這一幕（座位區是自然混坐）：
+  // Kevin 總經理站最中央（x=0），左右第一位 Allen／Richard 業務經理，
+  // 第二位 Hunter 業務經理與 Eric 裝修部經理，接著 12 位業務左右
+  // 對稱往外排，行政小7 在最外側右端，全員一排入鏡。
+  // 間距 0.88，整排 x 約 -7.0～+7.9，微弧形兩端微微向前。
+  var STAGE_ORDER = [
+    'Seal 林先生', 'Kai 施先生', 'Barry 周先生', 'Ace 蕭先生',
+    'Xin-Yi 林小姐', 'Andrew 陳先生', 'Hunter 豐哥', 'Allen 周先生',
+    'Kevin 方先生',
+    'Richard 張先生', 'Eric 方先生', 'LiLi 黃小姐', 'Ryan 林小姐',
+    'Zi-Xuan 黃小姐', 'Queenie 郭小姐', 'Alvin 洪先生', 'Xuan 陶小姐',
+    '小7'
+  ];
   var stageSpots = [];
   for (var si = 0; si < people.length; si++) {
-    var fx = (si - (people.length - 1) / 2) / ((people.length - 1) / 2);
-    stageSpots.push({ x: (si - (people.length - 1) / 2) * 0.92,
-                      y: 0.5, z: -6.1 + fx * fx * 1.4 });
+    var stageX = (si - 8) * 0.88; // 第 9 位（Kevin）正好落在 x=0
+    var fx = stageX / 7.92;
+    stageSpots.push({ x: stageX, y: 0.5, z: -6.1 + fx * fx * 1.4 });
   }
-  // 依座位左右排序分配站位，走到台上時比較不交叉
-  var byHomeX = function (a, b) { return a.home.x - b.home.x; };
-  var finaleOrder = namedOrder.slice().sort(byHomeX);
+  var finaleOrder = STAGE_ORDER.map(function (name) {
+    return namedOrder.filter(function (p) {
+      return p.info && p.info.name === name;
+    })[0];
+  });
   finaleOrder.forEach(function (p, i) {
     p.stage = stageSpots[i % stageSpots.length];
     // 站定位後轉向鏡頭（兩端的人微微向內轉），每張臉都朝前露出來
@@ -7519,8 +7735,8 @@ three/build/three.module.js:
     var prog = clamp01((now - finaleStart) / dur);
     finaleT = finaleFrom + (target - finaleFrom) * prog;
     people.forEach(function (p) {
-      // 最後一排內側（Kevin 方先生、Barry 周先生）的 finaleDelay
-      // 最高可達約 0.32，若固定除以 0.7，finaleT 到 1 時 local 只到
+      // 最後排外側（Seal 林先生、小7）的 finaleDelay
+      // 最高可達約 0.28，若固定除以 0.7，finaleT 到 1 時 local 只到
       // 約 0.97，永遠達不到 0.995 的站定位門檻，會卡在台前原地踏步、
       // 不拍手也不鞠躬。延遲超過 0.28 的人改用剩餘時間當分母，
       // 走快一點點，保證 finaleT=0.98 前一定走完全程站定位；
@@ -8438,7 +8654,7 @@ three/build/three.module.js:
     }
     var aspect = w / h;
     camera.aspect = aspect;
-    // 謝幕 18 人排成一排（x 約 ±7.8）：鏡頭拉遠、視角放寬一點，
+    // 謝幕 18 人排成一排（Kevin 在 x=0 中央，整排 x 約 -7.0～+7.9）：鏡頭拉遠、視角放寬一點，
     // 手機與桌機都讓整排人連同前方寵物一起入鏡、每張臉都露出來
     if (aspect < 0.72) {          // tall phone
       baseFov = 62; CAM.y = 5.6; CAM.z = 15.4; CAM.ly = 5.4;
@@ -8848,6 +9064,7 @@ three/build/three.module.js:
   var ctx = null, master = null, verb = null, echo = null, noiseBuf = null;
   var started = false, musicOn = true, timer = null, finale = false;
   var step = 0, nextTime = 0, loopCount = 0;
+  var lastStep = -1, lastNoteTime = 0; // 防重複排程與快速開關疊音
   var BPM = 112, STEP = 60 / BPM / 4; // 16th notes
 
   // 聖誕版：鈴兒響叮噹（Jingle Bells 副歌，公有領域），16 小節一循環。
@@ -8886,9 +9103,15 @@ three/build/three.module.js:
 
   function build() {
     ctx = new AC();
+    // 防爆音：先柔和壓縮，再一顆 limiter 擋住疊加尖峰
     var comp = ctx.createDynamicsCompressor();
-    comp.threshold.value = -18; comp.ratio.value = 4;
-    comp.connect(ctx.destination);
+    comp.threshold.value = -18; comp.knee.value = 18; comp.ratio.value = 3;
+    comp.attack.value = 0.01; comp.release.value = 0.24;
+    var limiter = ctx.createDynamicsCompressor();
+    limiter.threshold.value = -3; limiter.knee.value = 0;
+    limiter.ratio.value = 20;
+    limiter.attack.value = 0.002; limiter.release.value = 0.1;
+    comp.connect(limiter); limiter.connect(ctx.destination);
     master = ctx.createGain(); master.gain.value = 0;
     master.connect(comp);
     // hall reverb from a generated impulse
@@ -8901,12 +9124,12 @@ three/build/three.module.js:
         d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2.6);
     }
     verb.buffer = ir;
-    var verbGain = ctx.createGain(); verbGain.gain.value = 0.35;
+    var verbGain = ctx.createGain(); verbGain.gain.value = 0.25;
     verb.connect(verbGain); verbGain.connect(master);
     // dotted-eighth echo for the arpeggio
     echo = ctx.createDelay(1); echo.delayTime.value = STEP * 3;
-    var fb = ctx.createGain(); fb.gain.value = 0.34;
-    var echoGain = ctx.createGain(); echoGain.gain.value = 0.2;
+    var fb = ctx.createGain(); fb.gain.value = 0.22;
+    var echoGain = ctx.createGain(); echoGain.gain.value = 0.12;
     echo.connect(fb); fb.connect(echo);
     echo.connect(echoGain); echoGain.connect(master);
     noiseBuf = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
@@ -8914,83 +9137,119 @@ three/build/three.module.js:
     for (var n = 0; n < nd.length; n++) nd[n] = Math.random() * 2 - 1;
   }
 
+  /* 平滑包絡：起音至少 12ms 指數爬升、尾巴指數收掉，
+     不再有瞬間跳變的 click／dadada 顆粒感 */
+  function envelope(g, t, dur, vol, attack) {
+    var a = Math.max(attack || 0.015, 0.012);
+    if (a > dur * 0.5) a = dur * 0.5;
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(Math.max(vol, 0.0002), t + a);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  }
   function tone(midi, t, dur, type, vol, attack, send) {
     var o = ctx.createOscillator(), g = ctx.createGain();
     o.type = type; o.frequency.value = freq(midi);
-    g.gain.setValueAtTime(0, t);
-    g.gain.linearRampToValueAtTime(vol, t + attack);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    envelope(g, t, dur, vol, attack);
     o.connect(g); g.connect(master);
     if (send === 'verb') g.connect(verb);
     if (send === 'echo') { g.connect(echo); g.connect(verb); }
-    o.start(t); o.stop(t + dur + 0.05);
+    o.start(t); o.stop(t + dur + 0.1);
   }
   function noise(t, dur, vol, filterType, filterFreq) {
     var src = ctx.createBufferSource(); src.buffer = noiseBuf;
     src.loop = true;
     var f = ctx.createBiquadFilter();
     f.type = filterType; f.frequency.value = filterFreq;
+    f.Q.value = 0.7;
     var g = ctx.createGain();
-    g.gain.setValueAtTime(vol, t);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    envelope(g, t, dur, vol, Math.min(0.02, dur * 0.35));
     src.connect(f); f.connect(g); g.connect(master);
-    src.start(t); src.stop(t + dur + 0.05);
+    // 每次從噪音緩衝的不同位置開始，避免同一顆瞬態一直重播
+    src.start(t, Math.random() * 0.6);
+    src.stop(t + dur + 0.1);
   }
   function kick(t, vol) {
     var o = ctx.createOscillator(), g = ctx.createGain();
     o.type = 'sine';
     o.frequency.setValueAtTime(130, t);
     o.frequency.exponentialRampToValueAtTime(48, t + 0.12);
-    g.gain.setValueAtTime(vol, t);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.22);
+    envelope(g, t, 0.22, vol, 0.01);
     o.connect(g); g.connect(master);
-    o.start(t); o.stop(t + 0.3);
+    o.start(t); o.stop(t + 0.32);
   }
 
   function scheduleStep(s, t) {
+    if (s <= lastStep) return; // 同一步絕不排第二次
+    lastStep = s;
+    lastNoteTime = t;
     var bar = Math.floor(s / 16) % 16, beat = s % 16;
     var chord = CHORDS[bar];
-    var lift = finale ? 1.35 : 1;
+    var lift = finale ? 1.18 : 1;
     if (beat === 0) {
       chord.pad.forEach(function (m) {
-        tone(m, t, STEP * 18, 'triangle', 0.028, 0.45, 'verb');
-        tone(m + 0.04, t, STEP * 18, 'sine', 0.02, 0.55, 'verb');
+        tone(m, t, STEP * 17, 'triangle', 0.024, 0.45, 'verb');
+        tone(m + 0.04, t, STEP * 17, 'sine', 0.014, 0.55, 'verb');
       });
-      tone(chord.bass, t, STEP * 9, 'triangle', 0.16, 0.02);
-      tone(chord.bass + 12, t, STEP * 9, 'sine', 0.05, 0.02);
+      tone(chord.bass, t, STEP * 9, 'triangle', 0.13, 0.035);
+      tone(chord.bass + 12, t, STEP * 9, 'sine', 0.04, 0.035);
     }
-    if (beat === 8) tone(chord.bass + 7, t, STEP * 7, 'triangle', 0.11, 0.02);
-    if (beat === 14) tone(chord.bass + 12, t, STEP * 2, 'triangle', 0.07, 0.015);
+    if (beat === 8) tone(chord.bass + 7, t, STEP * 7, 'triangle', 0.09, 0.035);
+    if (beat === 14) tone(chord.bass + 12, t, STEP * 2, 'triangle', 0.055, 0.03);
     if (beat % 2 === 0) {
       var idx = ARP[(beat / 2) % 8];
       var up = (loopCount % 2 === 1 && beat >= 8) ? 12 : 0;
       tone(chord.pad[idx] + 12 + up, t, STEP * 3.2, 'triangle',
-           0.055 * lift, 0.008, 'echo');
+           0.04 * lift, 0.02, 'echo');
     }
     var mel = MELODY[bar + ':' + beat];
     if (mel) {
-      // 音樂盒：基音 + 高八度泛音，短而亮
-      tone(mel, t, 1.1, 'sine', 0.14 * lift, 0.004, 'verb');
-      tone(mel + 12, t, 0.45, 'sine', 0.045 * lift, 0.003, 'verb');
-      tone(mel, t, 0.7, 'triangle', 0.04 * lift, 0.008, 'verb');
-      if (finale) tone(mel + 7, t, 1.0, 'sine', 0.05, 0.01, 'verb');
+      // 音樂盒：基音 + 高八度泛音，起音放軟不再刺耳
+      tone(mel, t, 1.1, 'sine', 0.11 * lift, 0.018, 'verb');
+      tone(mel + 12, t, 0.45, 'sine', 0.032 * lift, 0.015, 'verb');
+      tone(mel, t, 0.7, 'triangle', 0.03 * lift, 0.025, 'verb');
+      if (finale) tone(mel + 7, t, 1.0, 'sine', 0.04, 0.02, 'verb');
     }
-    if (beat === 0 || beat === 8) kick(t, 0.11 * lift);
-    if (beat === 4 || beat === 12) noise(t, 0.12, 0.032 * lift, 'bandpass', 1800);
-    // 雪橇鈴：每八分音符搖一下，重拍較大聲
-    if (beat % 2 === 0)
-      noise(t, 0.09, (beat % 4 === 0 ? 0.040 : 0.022) * lift, 'highpass', 8200);
-    if (beat % 4 === 2)
-      noise(t + STEP * 0.5, 0.06, 0.016 * lift, 'highpass', 9000);
+    if (beat === 0 || beat === 8) kick(t, 0.08 * lift);
+    if (beat === 4 || beat === 12) noise(t, 0.09, 0.018 * lift, 'bandpass', 1800);
+    // 雪橇鈴減密降量：只在四分音符輕搖，弱拍幾乎只是氣息，
+    // 不再每八分音符一顆噪音爆點
+    if (beat % 4 === 0)
+      noise(t, 0.11, 0.016 * lift, 'highpass', 8200);
+    else if (beat % 8 === 6)
+      noise(t, 0.08, 0.007 * lift, 'highpass', 9000);
   }
 
   function scheduler() {
-    while (nextTime < ctx.currentTime + 0.14) {
+    if (!ctx) return;
+    var now = ctx.currentTime;
+    /* 主執行緒被 3D 畫面卡住時，nextTime 會落後：直接跳過錯過的步，
+       不要把一串過期音符在同一瞬間補播成 dadada 爆音 */
+    if (nextTime < now + 0.03) {
+      var missed = Math.ceil((now + 0.06 - nextTime) / STEP);
+      step += missed;
+      nextTime += missed * STEP;
+    }
+    while (nextTime < now + 0.14) {
+      loopCount = Math.floor(step / 256);
       scheduleStep(step, nextTime);
       step++;
-      if (step % 256 === 0) loopCount++;
       nextTime += STEP;
     }
+  }
+  /* 重新開始排程的時間點：接在最後一顆已排音符之後，
+     快速開關／切回分頁都不會跟還沒播完的音疊在一起 */
+  function resumeTime() {
+    return Math.max(ctx.currentTime + 0.08, lastNoteTime + STEP);
+  }
+  function rampMaster(target, dur) {
+    var now = ctx.currentTime;
+    if (master.gain.cancelAndHoldAtTime)
+      master.gain.cancelAndHoldAtTime(now);
+    else {
+      master.gain.cancelScheduledValues(now);
+      master.gain.setValueAtTime(master.gain.value, now);
+    }
+    master.gain.linearRampToValueAtTime(target, now + dur);
   }
 
   function syncBtn() {
@@ -9009,10 +9268,8 @@ three/build/three.module.js:
     } catch (e) { label.textContent = '音樂無法播放'; return; }
     if (timer) return;
     started = true;
-    nextTime = ctx.currentTime + 0.08;
-    master.gain.cancelScheduledValues(ctx.currentTime);
-    master.gain.setValueAtTime(master.gain.value, ctx.currentTime);
-    master.gain.linearRampToValueAtTime(0.55, ctx.currentTime + 1.2);
+    nextTime = resumeTime();
+    rampMaster(0.42, 1.2);
     timer = setInterval(scheduler, 27);
     scheduler();
     if (hint && hint.textContent.indexOf('點我進入') === 0)
@@ -9021,9 +9278,7 @@ three/build/three.module.js:
   }
   function stopMusic() {
     if (!ctx) return;
-    master.gain.cancelScheduledValues(ctx.currentTime);
-    master.gain.setValueAtTime(master.gain.value, ctx.currentTime);
-    master.gain.linearRampToValueAtTime(0, ctx.currentTime + 0.5);
+    rampMaster(0, 0.5);
     if (timer) { clearInterval(timer); timer = null; }
     syncBtn();
   }
@@ -9052,8 +9307,9 @@ three/build/three.module.js:
     if (!ctx || !started) return;
     if (document.hidden) { if (timer) { clearInterval(timer); timer = null; } }
     else if (musicOn && !timer) {
-      nextTime = ctx.currentTime + 0.08;
+      nextTime = resumeTime();
       timer = setInterval(scheduler, 27);
+      scheduler();
     }
   });
 
@@ -9066,6 +9322,47 @@ three/build/three.module.js:
     }).observe(cap, { childList: true, characterData: true, subtree: true });
   }
   syncBtn();
+})();
+</script>
+<script>
+/* 訪客號碼：免費 CountAPI 非同步計數，不阻塞載入與播放。
+   每次打開都算一次（同裝置重開／重新整理也 +1），
+   顯示這次是第幾位；任何失敗都靜默隱藏，不收集個資。 */
+(function () {
+  'use strict';
+  var el = document.getElementById('visitorCount');
+  if (!el || !window.fetch) return;
+  var KEY = 'yournbhood2026review-visitor-8f3k2';
+  var BASE = 'https://countapi.mileshilliard.com/api/v1/hit/';
+
+  function fmt(n) {
+    try { return n.toLocaleString('zh-TW'); }
+    catch (e) { return String(n); }
+  }
+  function show(n) {
+    el.innerHTML = '歡迎，你是第 <b>' + fmt(n) + '</b> 位訪客';
+    el.classList.add('show');
+  }
+  function hit() {
+    var ctrl = window.AbortController ? new AbortController() : null;
+    var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, 6000) : null;
+    return fetch(BASE + KEY, {
+      method: 'GET', cache: 'no-store', credentials: 'omit',
+      referrerPolicy: 'no-referrer',
+      signal: ctrl ? ctrl.signal : undefined
+    }).then(function (res) {
+      if (timer) clearTimeout(timer);
+      if (!res.ok) throw new Error('count ' + res.status);
+      return res.json();
+    }).then(function (data) {
+      var v = data && parseInt(data.value, 10);
+      if (!(v > 0)) throw new Error('count value');
+      return v;
+    });
+  }
+
+  hit().then(show,
+    function () { /* 計數失敗：保持隱藏，不影響封面與播放 */ });
 })();
 </script>
 </body>
